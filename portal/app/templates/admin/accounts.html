@@ -15,9 +15,9 @@
   </form>
 </div>
 {% if rows %}
-<div class="tablewrap"><table><thead><tr><th>Company</th><th>Type</th><th>Plan</th><th>People</th><th>Results</th><th>Status</th></tr></thead><tbody>
+<div class="tablewrap"><table><thead><tr><th>Company</th><th>Type</th><th>Plan</th><th>People</th><th>Results</th><th>Agreement</th><th>Status</th></tr></thead><tbody>
 {% for a in rows %}
-<tr class="clickable" onclick="location.href='{{ BASE }}/admin/accounts/{{ a.id }}'"><td><a href="{{ BASE }}/admin/accounts/{{ a.id }}">{{ a.name }}</a></td><td>{{ 'TPA' if a.kind == 'tpa' else 'Employer' }}</td><td>{{ PLANS[a.plan].name }}</td><td>{{ a.users }}</td><td>{{ a.results }}</td><td>{{ 'Active' if a.active else 'Off' }}</td></tr>
+<tr class="clickable" onclick="location.href='{{ BASE }}/admin/accounts/{{ a.id }}'"><td><a href="{{ BASE }}/admin/accounts/{{ a.id }}">{{ a.name }}</a></td><td>{{ 'TPA' if a.kind == 'tpa' else 'Employer' }}</td><td>{{ PLANS[a.plan].name }}</td><td>{{ a.users }}</td><td>{{ a.results }}</td><td>{{ 'Signed' if a.signed_at else 'Not yet' }}</td><td>{{ 'Active' if a.active else 'Off' }}</td></tr>
 {% endfor %}</tbody></table></div>
 {% endif %}
 {% endblock %}

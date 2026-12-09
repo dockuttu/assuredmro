@@ -55,3 +55,11 @@ dl.facts dt{font-weight:800;color:var(--ink2)}dl.facts dd{margin:0}
 .check{display:flex;gap:10px;align-items:center;font-weight:700}
 .check input{width:22px;height:22px}
 footer.foot{max-width:1200px;margin:0 auto;padding:0 20px 40px;color:#3c4757;font-size:15px}
+.agreement{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px 32px;max-height:560px;overflow-y:auto;font-size:18px}
+.agreement.full{max-height:none}
+.agreement h2{font-size:22px;margin-top:26px}
+.agreement table{margin:10px 0 18px;border:1px solid var(--line)}
+.agreement td,.agreement th{font-size:16px}
+.sigbox{border:3px solid var(--navy);border-radius:12px;padding:20px 24px;background:#fff}
+.sigline{font-family:"Brush Script MT","Segoe Script","Snell Roundhand",cursive;font-size:34px;color:var(--navy);border-bottom:2px solid var(--ink);padding:4px 8px;display:inline-block;min-width:320px}
+@media print{.top,footer.foot,.noprint{display:none !important}body{background:#fff}.agreement{border:0;max-height:none;padding:0}main{padding:0}}

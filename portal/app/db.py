@@ -74,6 +74,28 @@ CREATE TABLE IF NOT EXISTS audit (
   ip TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);
+CREATE TABLE IF NOT EXISTS agreements (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  method TEXT NOT NULL DEFAULT 'portal',   -- portal | outside (signed elsewhere, e.g. Jotform Sign)
+  version TEXT NOT NULL,
+  text_sha256 TEXT,
+  user_id INTEGER REFERENCES users(id),
+  company_name TEXT NOT NULL,
+  company_type TEXT,
+  company_address TEXT,
+  signer_name TEXT NOT NULL,
+  signer_title TEXT,
+  signer_email TEXT,
+  signer_phone TEXT,
+  plan TEXT,
+  signature TEXT,                          -- the name the signer typed as their signature
+  note TEXT,
+  signed_at TEXT NOT NULL,
+  ip TEXT,
+  user_agent TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_agreements_account ON agreements(account_id);
 """
 
 

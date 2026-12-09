@@ -3,6 +3,25 @@
 <p><a href="{{ BASE }}/admin/accounts">← All clients</a></p>
 <div class="spread"><h1 style="margin:0">{{ a.name }}</h1><a class="btn" href="{{ BASE }}/admin/results/new?account={{ a.id }}">Post a result for this client</a></div>
 <div class="card">
+  <h2>Service agreement</h2>
+  {% if agr %}
+  <p style="margin:0">Signed by <b>{{ agr.signer_name }}</b>{% if agr.signer_title %}, {{ agr.signer_title }}{% endif %} on {{ local(agr.signed_at) if agr.method == 'portal' else nice_date(agr.signed_at[:10]) }}{% if agr.method != 'portal' %} (outside the portal){% endif %}. <a href="{{ BASE }}/agreement/{{ agr.id }}">View agreement</a></p>
+  {% else %}
+  <p>Not signed yet. This client's people are asked to sign it the first time they sign in, before they can see results.</p>
+  <details><summary style="cursor:pointer;font-weight:800">Signed it another way (Jotform, paper)? Record it here</summary>
+  <form method="post" action="{{ BASE }}/admin/accounts/{{ a.id }}/agreement-outside" style="margin-top:14px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid g3">
+      <div><label for="osn">Who signed</label><input type="text" id="osn" name="signer_name" required></div>
+      <div><label for="ost">Their title</label><input type="text" id="ost" name="signer_title"></div>
+      <div><label for="osd">Date signed</label><input type="date" id="osd" name="signed_on" value="{{ today }}" required></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="osnote">Where the signed copy is</label><input type="text" id="osnote" name="note" placeholder="e.g. Jotform Sign, completed Dec 10"></div>
+    <button class="btn sm" type="submit">Record as signed</button>
+  </form></details>
+  {% endif %}
+</div>
+<div class="card">
   <h2>People who can sign in</h2>
   {% if people %}
   <div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>

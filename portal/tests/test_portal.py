@@ -92,7 +92,21 @@ def test_full_flow():
         r = client.post(setup_link, data=dict(password="short", confirm="short"))
         assert "at least 10" in r.text
         r = client.post(setup_link, data=dict(password="michellepw123", confirm="michellepw123"))
+        # first stop is the service agreement; results stay locked until it's signed
+        assert "Sign your service agreement" in r.text
+        assert client.get(f"/portal/results/{rid1}/file", follow_redirects=False).status_code == 303
+        sign = dict(csrf=csrf_of(r.text), company_name="Anytime C/TPA Services", company_address="12816 Inglewood Ave, Hawthorne, CA",
+                    company_type="Consortium / Third-Party Administrator (C/TPA)", signer_name="Michelle Diaz",
+                    signer_title="Managing Member", signer_email="michelle@x.com", plan="ess", agree="1", esign="1",
+                    signature="Someone Else")
+        r = client.post("/portal/agreement", data=sign)
+        assert r.status_code == 400 and "exactly as you entered" in r.text
+        sign["signature"] = "michelle  diaz"
+        r = client.post("/portal/agreement", data=sign)
         assert "Verified results" in r.text and "John Driver" in r.text and "Jane Hauler" in r.text
+        ag = client.get("/portal/agreement")
+        assert "Signed by Anytime C/TPA Services" in ag.text and "Managing Member" in ag.text and "fingerprint" in ag.text
+        assert "Signed" in staff.get("/portal/admin/accounts").text
         assert r.text.count("pill new") == 2
         # the link only works once
         assert outsider.get(setup_link).status_code == 410
@@ -117,6 +131,14 @@ def test_full_flow():
         r = staff.post(f"/portal/admin/accounts/{aid2}/users", data=dict(csrf=csrf_of(r.text), name="Olly", email="olly@x.com"))
         other_link = link_of(r.text)
         outsider.post(other_link, data=dict(password="ollypassword1", confirm="ollypassword1"))
+        # staff records an agreement signed outside the portal (e.g. Jotform)
+        page = staff.get(f"/portal/admin/accounts/{aid2}").text
+        assert "Not signed yet" in page
+        r = staff.post(f"/portal/admin/accounts/{aid2}/agreement-outside",
+                       data=dict(csrf=csrf_of(page), signer_name="Olly", signed_on="2026-12-09", note="Jotform Sign"))
+        assert "Recorded as signed" in r.text
+        # the other client can't open Michelle's signed agreement
+        assert outsider.get("/portal/agreement/1").status_code == 404
         assert outsider.get(f"/portal/results/{rid1}").status_code == 404
         assert outsider.get(f"/portal/results/{rid1}/file").status_code == 404
         assert "John Driver" not in outsider.get("/portal/results.csv").text

@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}Service agreement{% endblock %}
+{% block content %}
+<h1>Sign your service agreement</h1>
+<p>Please read the agreement below, fill in your company details, and sign. It takes about two minutes. After that, you can see your results.</p>
+<div class="agreement" tabindex="0" aria-label="Agreement text">
+  <h2 style="margin-top:0">Medical Review Officer Services Agreement</h2>
+  {{ text }}
+</div>
+<form class="card" method="post" action="{{ BASE }}/agreement" style="margin-top:22px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Your company</h2>
+  <div class="grid g2">
+    <div class="field"><label for="cn">Company legal name</label><input type="text" id="cn" name="company_name" value="{{ v.company_name or '' }}" required></div>
+    <div class="field"><label for="ct">Type of company</label><select id="ct" name="company_type">{% for t in COMPANY_TYPES %}<option {% if v.company_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="field"><label for="ca">Company address</label><input type="text" id="ca" name="company_address" value="{{ v.company_address or '' }}" required placeholder="Street, city, state, ZIP"></div>
+  <div class="field"><label for="pl">Plan (Schedule A)</label><select id="pl" name="plan">{% for k in SIGNABLE_PLANS %}<option value="{{ k }}" {% if v.plan == k %}selected{% endif %}>{{ PLANS[k].name }}: ${{ PLANS[k].base }}/month, {{ PLANS[k].incl }} results included</option>{% endfor %}</select></div>
+  <h2 style="margin-top:20px">Person signing</h2>
+  <div class="grid g2">
+    <div class="field"><label for="sn">Your full name</label><input type="text" id="sn" name="signer_name" value="{{ v.signer_name or '' }}" required></div>
+    <div class="field"><label for="st">Your title</label><input type="text" id="st" name="signer_title" value="{{ v.signer_title or '' }}" required placeholder="e.g. Managing Member"></div>
+    <div class="field"><label for="se">Your email</label><input type="email" id="se" name="signer_email" value="{{ v.signer_email or '' }}" required></div>
+    <div class="field"><label for="sp">Your phone</label><input type="text" id="sp" name="signer_phone" value="{{ v.signer_phone or '' }}"></div>
+  </div>
+  <label class="check" style="margin:10px 0"><input type="checkbox" name="agree" value="1" required> I have read this agreement, I agree to it, and I am authorized to sign it for my company.</label>
+  <label class="check" style="margin:10px 0 18px"><input type="checkbox" name="esign" value="1" required> I agree to sign electronically and to receive this agreement electronically.</label>
+  <div class="field"><label for="sig">Type your full name to sign</label><input type="text" id="sig" name="signature" value="{{ v.signature or '' }}" required autocomplete="off" style="font-size:24px"></div>
+  <button class="btn" type="submit">Sign agreement</button>
+  <p class="muted" style="margin:14px 0 0;font-size:16px">We record your name, the date and time, and your internet address with your signature. You'll get a copy by email and can view or print it here any time.</p>
+</form>
+{% endblock %}

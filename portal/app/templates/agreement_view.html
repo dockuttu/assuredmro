@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% block title %}Service agreement{% endblock %}
+{% block content %}
+<div class="spread noprint">
+  <h1 style="margin:0">{{ 'Agreement clients sign' if preview else 'Signed service agreement' }}</h1>
+  <button class="btn ghost sm" type="button" onclick="window.print()">Print or save as PDF</button>
+</div>
+{% if preview %}<p class="noprint">This is the agreement each new client signs before they can see results. Version {{ version }}.</p>{% endif %}
+{% if a %}
+<div class="sigbox" style="margin-bottom:22px">
+  <h2 style="margin-top:0">Signed by {{ a.company_name }}</h2>
+  {% if a.method == 'portal' %}
+  <div class="sigline">{{ a.signature }}</div>
+  {% endif %}
+  <dl class="facts" style="margin-top:16px">
+    <dt>Signer</dt><dd>{{ a.signer_name }}{% if a.signer_title %}, {{ a.signer_title }}{% endif %}</dd>
+    {% if a.signer_email %}<dt>Email</dt><dd>{{ a.signer_email }}{% if a.signer_phone %} · {{ a.signer_phone }}{% endif %}</dd>{% endif %}
+    {% if a.company_type %}<dt>Company</dt><dd>{{ a.company_name }} ({{ a.company_type }})</dd>{% endif %}
+    {% if a.company_address %}<dt>Address</dt><dd>{{ a.company_address }}</dd>{% endif %}
+    {% if a.plan %}<dt>Plan</dt><dd>{{ PLANS[a.plan].name if a.plan in PLANS else a.plan }}</dd>{% endif %}
+    <dt>{{ 'Signed electronically' if a.method == 'portal' else 'Signed' }}</dt><dd>{{ local(a.signed_at) if a.method == 'portal' else nice_date(a.signed_at[:10]) }}{% if a.method == 'portal' %} (Eastern){% endif %}</dd>
+    {% if a.method == 'portal' %}
+    <dt>Internet address</dt><dd>{{ a.ip or '' }}</dd>
+    <dt>Agreement version</dt><dd>{{ a.version }} · fingerprint {{ (a.text_sha256 or '')[:16] }}</dd>
+    {% else %}
+    <dt>How</dt><dd>Signed outside the portal{% if a.note %}: {{ a.note }}{% endif %}</dd>
+    {% endif %}
+    <dt>Assured MRO</dt><dd>Robin Arora, MD, Medical Review Officer, for Huntington Hospitalist Group Inc d/b/a Assured MRO</dd>
+  </dl>
+</div>
+{% endif %}
+{% if text %}
+<div class="agreement full">
+  <h2 style="margin-top:0">Medical Review Officer Services Agreement</h2>
+  {{ text }}
+</div>
+{% endif %}
+{% endblock %}

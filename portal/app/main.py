@@ -4,6 +4,7 @@ MRO staff (admins) post verified results; client users (a TPA or an employer) si
 download them. Every view, download and change is written to the audit log.
 """
 import csv
+import hashlib
 import io
 import os
 import re
@@ -16,6 +17,8 @@ from fastapi import APIRouter, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+import markdown as md
 
 from . import auth, db, mailer
 from .db import audit, utcnow
@@ -40,6 +43,26 @@ PLANS = {
     "custom": {"name": "Custom pricing", "base": None, "incl": None, "over": None},
 }
 TPA_TIERS = [(21, 500, 9.00), (501, 2000, 8.50), (2001, 10**9, 8.00)]
+
+# ---- service agreement (signed in the portal) ----
+AGREEMENT_VERSION = "2026-12-09"
+with open(os.path.join(os.path.dirname(__file__), "agreement.md"), encoding="utf-8") as _f:
+    AGREEMENT_MD = _f.read()
+AGREEMENT_SHA = hashlib.sha256(AGREEMENT_MD.encode("utf-8")).hexdigest()
+AGREEMENT_HTML = Markup(md.markdown(AGREEMENT_MD, extensions=["tables"]))
+COMPANY_TYPES = ["Employer", "Consortium / Third-Party Administrator (C/TPA)", "Laboratory or other service agent"]
+SIGNABLE_PLANS = ["ess", "plus", "tpa"]
+
+
+def latest_agreement(c, account_id):
+    return c.execute("SELECT * FROM agreements WHERE account_id=? ORDER BY id DESC LIMIT 1", (account_id,)).fetchone()
+
+
+def must_sign(u) -> bool:
+    if u["role"] != "client":
+        return False
+    with db.ro() as c:
+        return latest_agreement(c, u["account_id"]) is None
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=os.path.join(HERE, "templates"))
@@ -396,6 +419,8 @@ def results(request: Request, q: str = "", employer: str = "", start: str = "", 
         return r
     if u["role"] == "admin":
         return go("/admin/results")
+    if must_sign(u):
+        return go("/agreement", "Before you can see results, please review and sign the service agreement.")
     with db.ro() as c:
         rows = result_filters(c, u["account_id"], q.strip(), employer, start, end)
         employers = [x["employer"] for x in c.execute(
@@ -410,6 +435,8 @@ def results_csv(request: Request, q: str = "", employer: str = "", start: str = 
     u, s, r = need(request)
     if r:
         return r
+    if must_sign(u):
+        return go("/agreement")
     acct = None if u["role"] == "admin" else u["account_id"]
     with db.tx() as c:
         rows = result_filters(c, acct, q.strip(), employer, start, end)
@@ -441,6 +468,8 @@ def result_detail(request: Request, rid: int):
     u, s, r = need(request)
     if r:
         return r
+    if must_sign(u):
+        return go("/agreement", "Before you can see results, please review and sign the service agreement.")
     with db.tx() as c:
         row = load_result(c, u, rid)
         if not row:
@@ -458,6 +487,8 @@ def result_file(request: Request, rid: int, download: int = 0):
     u, s, r = need(request)
     if r:
         return r
+    if must_sign(u):
+        return go("/agreement")
     with db.tx() as c:
         row = load_result(c, u, rid)
         if not row or not row["file_path"]:
@@ -539,7 +570,8 @@ def admin_accounts(request: Request):
     with db.ro() as c:
         rows = c.execute("""SELECT a.*,
               (SELECT COUNT(*) FROM users x WHERE x.account_id=a.id AND x.active=1) AS users,
-              (SELECT COUNT(*) FROM results x WHERE x.account_id=a.id AND x.voided=0) AS results
+              (SELECT COUNT(*) FROM results x WHERE x.account_id=a.id AND x.voided=0) AS results,
+              (SELECT MAX(signed_at) FROM agreements g WHERE g.account_id=a.id) AS signed_at
               FROM accounts a ORDER BY a.active DESC, a.name COLLATE NOCASE""").fetchall()
     return page(request, "admin/accounts.html", u, s, rows=rows)
 
@@ -574,7 +606,9 @@ def admin_account(request: Request, aid: int):
         people = c.execute("SELECT * FROM users WHERE account_id=? ORDER BY active DESC, name", (aid,)).fetchall()
         recent = c.execute("SELECT * FROM results WHERE account_id=? ORDER BY verified_on DESC, id DESC LIMIT 15",
                            (aid,)).fetchall()
-    return page(request, "admin/account.html", u, s, a=a, people=people, recent=recent)
+        agr = latest_agreement(c, aid)
+    return page(request, "admin/account.html", u, s, a=a, people=people, recent=recent, agr=agr,
+                today=date.today().isoformat())
 
 
 @router.post("/admin/accounts/{aid}")
@@ -939,6 +973,123 @@ def admin_settings_save(request: Request, csrf: str = Form(""), smtp_host: str =
                               "This is a test from your results portal. Email is working.")
         return go("/admin/settings", err, "err") if err else go("/admin/settings", f"Test email sent to {u['email']}.")
     return go("/admin/settings", "Saved.")
+
+
+# ---------------- service agreement ----------------
+@router.get("/agreement", response_class=HTMLResponse)
+def agreement_page(request: Request):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] == "admin":
+        return page(request, "agreement_view.html", u, s, a=None, text=AGREEMENT_HTML, version=AGREEMENT_VERSION,
+                    sha=AGREEMENT_SHA, preview=True)
+    with db.ro() as c:
+        a = latest_agreement(c, u["account_id"])
+        acct = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
+    if a:
+        return go(f"/agreement/{a['id']}")
+    v = {"company_name": acct["name"], "company_type": COMPANY_TYPES[1] if acct["kind"] == "tpa" else COMPANY_TYPES[0],
+         "signer_name": u["name"], "signer_email": u["email"],
+         "plan": acct["plan"] if acct["plan"] in SIGNABLE_PLANS else "ess"}
+    return page(request, "agreement_sign.html", u, s, v=v, text=AGREEMENT_HTML, COMPANY_TYPES=COMPANY_TYPES,
+                SIGNABLE_PLANS=SIGNABLE_PLANS)
+
+
+@router.post("/agreement")
+async def agreement_sign(request: Request):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] != "client":
+        return go("/admin")
+    form = await request.form()
+    if bad_csrf(request, s, form.get("csrf")):
+        return go("/agreement", "Please try that again.", "err")
+    v = {k: (form.get(k) or "").strip() for k in ("company_name", "company_type", "company_address", "signer_name",
+                                                   "signer_title", "signer_email", "signer_phone", "plan", "signature")}
+    err = None
+    if not v["company_name"] or not v["company_address"]:
+        err = "Please enter your company's legal name and address."
+    elif v["company_type"] not in COMPANY_TYPES:
+        err = "Please pick what kind of company you are."
+    elif not v["signer_name"] or not v["signer_title"] or not auth.valid_email(v["signer_email"]):
+        err = "Please enter your name, title and email."
+    elif v["plan"] not in SIGNABLE_PLANS:
+        err = "Please pick a plan."
+    elif not form.get("agree") or not form.get("esign"):
+        err = "Please check both boxes to sign."
+    elif " ".join(v["signature"].lower().split()) != " ".join(v["signer_name"].lower().split()):
+        err = "To sign, type your full name exactly as you entered it above."
+    if err:
+        return page(request, "agreement_sign.html", u, s, v=v, text=AGREEMENT_HTML, COMPANY_TYPES=COMPANY_TYPES,
+                    SIGNABLE_PLANS=SIGNABLE_PLANS, error=err, status_code=400)
+    with db.tx() as c:
+        if latest_agreement(c, u["account_id"]):
+            return go("/results")
+        cur = c.execute("""INSERT INTO agreements(account_id, method, version, text_sha256, user_id, company_name,
+                 company_type, company_address, signer_name, signer_title, signer_email, signer_phone, plan, signature,
+                 signed_at, ip, user_agent) VALUES(?, 'portal', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (u["account_id"], AGREEMENT_VERSION, AGREEMENT_SHA, u["id"], v["company_name"],
+                         v["company_type"], v["company_address"], v["signer_name"], v["signer_title"],
+                         v["signer_email"], v["signer_phone"] or None, v["plan"], v["signature"], utcnow(),
+                         ip(request), (request.headers.get("user-agent") or "")[:300]))
+        aid = cur.lastrowid
+        c.execute("UPDATE accounts SET plan=? WHERE id=?", (v["plan"], u["account_id"]))
+        audit(c, u["id"], "agreement_signed", ip(request), agreement=aid, account=u["account_id"],
+              version=AGREEMENT_VERSION, sha256=AGREEMENT_SHA)
+    when = local(utcnow())
+    summary = (f"Signed by: {v['signer_name']}, {v['signer_title']}\nCompany: {v['company_name']} ({v['company_type']})\n"
+               f"Address: {v['company_address']}\nPlan: {PLANS[v['plan']]['name']}\nSigned: {when} (Eastern)\n"
+               f"Agreement version {AGREEMENT_VERSION}, fingerprint {AGREEMENT_SHA[:16]}\n")
+    mailer.send_later([v["signer_email"]], "Your signed Assured MRO service agreement",
+                      f"Thank you for signing. Your copy of the agreement is below and in the portal at "
+                      f"{PUBLIC_URL}{BASE}/agreement/{aid}\n\n{summary}\n"
+                      f"MEDICAL REVIEW OFFICER SERVICES AGREEMENT\n\n{AGREEMENT_MD}\n\nAssured MRO\ninfo@assuredmro.com",
+                      what="agreement_copy")
+    cfg = mailer.config()
+    mailer.send_later(mailer.staff(cfg), f"Agreement signed: {v['company_name']}",
+                      f"{summary}\nView it: {PUBLIC_URL}{BASE}/agreement/{aid}", what="agreement_staff_notice")
+    return go("/results", "Thank you. The agreement is signed and a copy is on its way to your email.")
+
+
+@router.get("/agreement/{aid}", response_class=HTMLResponse)
+def agreement_view(request: Request, aid: int):
+    u, s, r = need(request)
+    if r:
+        return r
+    with db.tx() as c:
+        a = c.execute("SELECT a.*, x.name AS account_name FROM agreements a JOIN accounts x ON x.id=a.account_id "
+                      "WHERE a.id=?", (aid,)).fetchone()
+        if not a or (u["role"] != "admin" and a["account_id"] != u["account_id"]):
+            return page(request, "message.html", u, s, title="Agreement not found",
+                        body="We couldn't find that agreement on your account.", status_code=404)
+        audit(c, u["id"], "agreement_viewed", ip(request), agreement=aid)
+    return page(request, "agreement_view.html", u, s, a=a, text=AGREEMENT_HTML if a["method"] == "portal" else None,
+                version=a["version"], sha=a["text_sha256"], preview=False)
+
+
+@router.post("/admin/accounts/{acct}/agreement-outside")
+def agreement_outside(request: Request, acct: int, csrf: str = Form(""), signer_name: str = Form(""),
+                      signer_title: str = Form(""), signed_on: str = Form(""), note: str = Form("")):
+    u, s, r = need(request, "admin")
+    if r:
+        return r
+    if bad_csrf(request, s, csrf):
+        return go(f"/admin/accounts/{acct}", "Please try that again.", "err")
+    if not signer_name.strip() or not iso_date(signed_on):
+        return go(f"/admin/accounts/{acct}", "Enter who signed and the date they signed.", "err")
+    with db.tx() as c:
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (acct,)).fetchone()
+        if not a:
+            return go("/admin/accounts", "Account not found.", "err")
+        cur = c.execute("""INSERT INTO agreements(account_id, method, version, user_id, company_name, signer_name,
+                 signer_title, plan, note, signed_at, ip) VALUES(?, 'outside', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (acct, "signed outside the portal", u["id"], a["name"], signer_name.strip(),
+                         signer_title.strip() or None, a["plan"], note.strip() or None,
+                         iso_date(signed_on) + "T12:00:00+00:00", ip(request)))
+        audit(c, u["id"], "agreement_marked_outside", ip(request), agreement=cur.lastrowid, account=acct)
+    return go(f"/admin/accounts/{acct}", "Recorded as signed. This client can now see results.")
 
 
 app.include_router(router)
