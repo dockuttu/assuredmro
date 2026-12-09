@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% block title %}{{ 'Correct a result' if editing else 'Post a result' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Correct this result' if editing else 'Post a verified result' }}</h1>
+{% if editing %}<div class="flash ok">The client will see this marked “Corrected”, and the change is saved in the activity log.</div>{% endif %}
+<form class="card" method="post" enctype="multipart/form-data" action="{{ BASE }}{{ '/admin/results/%d/edit'|format(editing.id) if editing else '/admin/results/new' }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid g2">
+    <div class="field"><label for="account_id">Client account</label>
+      <select id="account_id" name="account_id" required><option value="">Pick a client…</option>
+      {% for a in accts %}<option value="{{ a.id }}" {% if v.account_id == a.id|string %}selected{% endif %}>{{ a.name }}{% if not a.active %} (off){% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label for="employer">Employer (for TPA clients: which of their companies)</label><input type="text" id="employer" name="employer" value="{{ v.employer or '' }}"></div>
+  </div>
+  <div class="grid g3">
+    <div class="field"><label for="donor_name">Donor name</label><input type="text" id="donor_name" name="donor_name" value="{{ v.donor_name or '' }}" required></div>
+    <div class="field"><label for="donor_id">Donor ID (last 4 or employee #)</label><input type="text" id="donor_id" name="donor_id" value="{{ v.donor_id or '' }}" maxlength="20"></div>
+    <div class="field"><label for="ccf_number">CCF / specimen #</label><input type="text" id="ccf_number" name="ccf_number" value="{{ v.ccf_number or '' }}"></div>
+  </div>
+  <div class="grid g3">
+    <div class="field"><label for="program">Program</label><select id="program" name="program">{% for p in PROGRAMS %}<option {% if v.program == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="reason">Reason for test</label><select id="reason" name="reason">{% for p in REASONS %}<option {% if v.reason == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="result">Verified result</label><select id="result" name="result">{% for p in RESULTS %}<option {% if v.result == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="grid g3">
+    <div class="field"><label for="collected_on">Collected on</label><input type="date" id="collected_on" name="collected_on" value="{{ v.collected_on or '' }}"></div>
+    <div class="field"><label for="verified_on">Verified on</label><input type="date" id="verified_on" name="verified_on" value="{{ v.verified_on or '' }}" required></div>
+    <div class="field"><label for="clearinghouse_on">Reported to Clearinghouse on</label><input type="date" id="clearinghouse_on" name="clearinghouse_on" value="{{ v.clearinghouse_on or '' }}"></div>
+  </div>
+  <div class="field"><label for="substances">Substance(s), for a positive</label><input type="text" id="substances" name="substances" value="{{ v.substances or '' }}" placeholder="e.g. Marijuana metabolite (THCA)"></div>
+  <div class="field"><label for="comments">MRO comments the client will see</label><textarea id="comments" name="comments" placeholder="e.g. Refusal: adulterated specimen. Safety concern noted.">{{ v.comments or '' }}</textarea></div>
+  <div class="field"><label for="file">MRO report or signed CCF copy (PDF, JPG or PNG, up to 15 MB){% if editing and editing.file_name %} — leave empty to keep {{ editing.file_name }}{% endif %}</label><input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="font-size:18px"></div>
+  <label class="check" style="margin-bottom:18px"><input type="checkbox" name="email_client" value="1" checked> Email the client that {{ 'a corrected' if editing else 'a new' }} result is ready (no donor details go in the email)</label>
+  <div class="row">
+    <button class="btn" type="submit" name="next" value="view">{{ 'Save correction' if editing else 'Post result' }}</button>
+    {% if not editing %}<button class="btn ghost" type="submit" name="next" value="another">Post and add another</button>{% endif %}
+    <a href="{{ BASE }}/admin">Cancel</a>
+  </div>
+</form>
+{% endblock %}

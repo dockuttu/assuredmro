@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Results portal{% endblock %} · Assured MRO</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2545'/%3E%3Cpath d='M16 5l9 3.5v7c0 5.6-3.8 10-9 11.5C10.8 25.5 7 21.1 7 15.5v-7z' fill='%230e7c74'/%3E%3Cpath d='M11.5 16l3.2 3.2 6-6.4' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ BASE }}/static/style.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="{{ BASE }}/">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff"/><path d="M16 5l9 3.5v7c0 5.6-3.8 10-9 11.5C10.8 25.5 7 21.1 7 15.5v-7z" fill="#0e7c74"/><path d="M11.5 16l3.2 3.2 6-6.4" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Assured MRO <small>Results portal</small></a>
+    {% if user %}
+    <nav class="nav" aria-label="Main">
+      {% if user.role == 'admin' %}
+      <a href="{{ BASE }}/admin">Home</a>
+      <a href="{{ BASE }}/admin/results/new">Post a result</a>
+      <a href="{{ BASE }}/admin/results">All results</a>
+      <a href="{{ BASE }}/admin/accounts">Clients</a>
+      <a href="{{ BASE }}/admin/billing">Monthly counts</a>
+      <a href="{{ BASE }}/admin/audit">Activity log</a>
+      <a href="{{ BASE }}/admin/staff">Staff</a>
+      <a href="{{ BASE }}/admin/settings">Email settings</a>
+      {% else %}
+      <a href="{{ BASE }}/results">Results</a>
+      <a href="{{ BASE }}/account">My account</a>
+      {% endif %}
+      <form method="post" action="{{ BASE }}/logout" style="display:inline"><button type="submit">Sign out</button></form>
+    </nav>
+    {% endif %}
+  </div>
+</header>
+<main>
+  {% if request.query_params.get('ok') %}<div class="flash ok" role="status">{{ request.query_params.get('ok') }}</div>{% endif %}
+  {% if request.query_params.get('err') %}<div class="flash err" role="alert">{{ request.query_params.get('err') }}</div>{% endif %}
+  {% if error %}<div class="flash err" role="alert">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">Confidential drug and alcohol testing information under 49 CFR Part 40. Only people authorized by your company should use this portal. Questions: <a href="mailto:info@assuredmro.com">info@assuredmro.com</a></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

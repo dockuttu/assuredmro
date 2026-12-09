@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Clients{% endblock %}
+{% block content %}
+<h1>Client accounts</h1>
+<div class="card">
+  <h2>Add a client</h2>
+  <form method="post" action="{{ BASE }}/admin/accounts">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid g3">
+      <div><label for="name">Company name</label><input type="text" id="name" name="name" required placeholder="e.g. Anytime C/TPA Services"></div>
+      <div><label for="kind">Type</label><select id="kind" name="kind"><option value="employer">Employer</option><option value="tpa">TPA / C/TPA / lab</option></select></div>
+      <div><label for="plan">Plan</label><select id="plan" name="plan">{% for k, p in PLANS.items() %}<option value="{{ k }}">{{ p.name }}{% if p.base %} (${{ p.base }}/mo){% endif %}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label for="notes">Notes (only staff see these)</label><input type="text" id="notes" name="notes" placeholder="Lab account #, contact phone, anything useful"></div>
+    <button class="btn" type="submit">Add client</button>
+  </form>
+</div>
+{% if rows %}
+<div class="tablewrap"><table><thead><tr><th>Company</th><th>Type</th><th>Plan</th><th>People</th><th>Results</th><th>Status</th></tr></thead><tbody>
+{% for a in rows %}
+<tr class="clickable" onclick="location.href='{{ BASE }}/admin/accounts/{{ a.id }}'"><td><a href="{{ BASE }}/admin/accounts/{{ a.id }}">{{ a.name }}</a></td><td>{{ 'TPA' if a.kind == 'tpa' else 'Employer' }}</td><td>{{ PLANS[a.plan].name }}</td><td>{{ a.users }}</td><td>{{ a.results }}</td><td>{{ 'Active' if a.active else 'Off' }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

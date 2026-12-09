@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% from "_pill.html" import pill %}{% block title %}{{ r.donor_name }}{% endblock %}
+{% block content %}
+<p><a href="{{ BASE }}{{ '/admin/results' if user.role == 'admin' else '/results' }}">← All results</a></p>
+<div class="card">
+  <div class="spread">
+    <div><h1 style="margin:0">{{ r.donor_name }}</h1>{% if user.role == 'admin' %}<div class="muted">{{ r.account_name }}</div>{% endif %}</div>
+    <div style="font-size:24px">{{ pill(r.result) }}</div>
+  </div>
+  {% if r.voided %}<div class="flash err">Removed from the client's view{% if r.void_reason %}: {{ r.void_reason }}{% endif %}</div>{% endif %}
+  {% if r.updated_at %}<div class="flash ok">Corrected on {{ local(r.updated_at) }}. This replaces the earlier report.</div>{% endif %}
+  <dl class="facts">
+    <dt>MRO verified on</dt><dd>{{ nice_date(r.verified_on) }}</dd>
+    {% if r.substances %}<dt>Substance(s)</dt><dd>{{ r.substances }}</dd>{% endif %}
+    <dt>Program</dt><dd>{{ r.program }}</dd>
+    <dt>Reason for test</dt><dd>{{ r.reason }}</dd>
+    {% if r.employer %}<dt>Employer</dt><dd>{{ r.employer }}</dd>{% endif %}
+    {% if r.donor_id %}<dt>Donor ID</dt><dd>{{ r.donor_id }}</dd>{% endif %}
+    {% if r.ccf_number %}<dt>CCF / specimen #</dt><dd>{{ r.ccf_number }}</dd>{% endif %}
+    {% if r.collected_on %}<dt>Collected on</dt><dd>{{ nice_date(r.collected_on) }}</dd>{% endif %}
+    {% if r.comments %}<dt>MRO comments</dt><dd style="white-space:pre-wrap">{{ r.comments }}</dd>{% endif %}
+    {% if r.clearinghouse_on %}<dt>Reported to FMCSA Clearinghouse</dt><dd>{{ nice_date(r.clearinghouse_on) }}</dd>{% endif %}
+  </dl>
+  {% if r.file_path %}
+  <div class="row" style="margin-top:22px">
+    <a class="btn" href="{{ BASE }}/results/{{ r.id }}/file" target="_blank" rel="noopener">Open MRO report</a>
+    <a class="btn ghost" href="{{ BASE }}/results/{{ r.id }}/file?download=1">Download</a>
+  </div>
+  {% endif %}
+</div>
+{% if user.role == 'admin' %}
+<div class="card">
+  <h2>Staff tools</h2>
+  <p class="muted">Posted {{ local(r.posted_at) }}. {% if r.first_viewed_at %}Client first opened it {{ local(r.first_viewed_at) }}.{% else %}The client hasn't opened it yet.{% endif %}</p>
+  <div class="row">
+    <a class="btn ghost" href="{{ BASE }}/admin/results/{{ r.id }}/edit">Correct this result</a>
+    <form method="post" action="{{ BASE }}/admin/results/{{ r.id }}/void" class="row" onsubmit="return {{ 'true' if r.voided else 'this.reason.value.trim().length>0' }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if not r.voided %}<input type="text" name="reason" placeholder="Why remove it? (e.g. posted to the wrong client)" style="width:360px">{% endif %}
+      <button class="btn {{ 'ghost' if r.voided else 'danger' }}" type="submit">{{ 'Put back in client view' if r.voided else 'Remove from client view' }}</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

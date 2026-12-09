@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Sign in</h1>
+  <p class="muted">Verified drug test results for Assured MRO clients.</p>
+  <form method="post" action="{{ BASE }}/login">
+    <input type="hidden" name="next" value="{{ next or '' }}">
+    <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" value="{{ email or '' }}" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="password">Password</label><input type="password" id="password" name="password" autocomplete="current-password" required></div>
+    <button class="btn" type="submit" style="width:100%">Sign in</button>
+  </form>
+  <p style="margin:18px 0 0"><a href="{{ BASE }}/forgot">Forgot password?</a></p>
+</div>
+<div class="narrow muted" style="font-size:17px">Need access? Email <a href="mailto:info@assuredmro.com">info@assuredmro.com</a> and we'll set up a login for your company.</div>
+{% endblock %}

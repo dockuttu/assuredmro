@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}My account{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px">
+  <h1>My account</h1>
+  <p><b>{{ user.name }}</b><br>{{ user.email }}{% if user.account_name %}<br>{{ user.account_name }}{% endif %}</p>
+  <form method="post" action="{{ BASE }}/account">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="checkbox" name="notify" value="1" {% if user.notify %}checked{% endif %}> Email me when a new result is ready</label>
+    <h2 style="margin-top:26px">Change password</h2>
+    <p class="muted">Leave these blank to keep your password.</p>
+    <div class="field"><label for="cur">Current password</label><input type="password" id="cur" name="current_pw" autocomplete="current-password"></div>
+    <div class="field"><label for="pw">New password</label><input type="password" id="pw" name="password" autocomplete="new-password" minlength="10"></div>
+    <div class="field"><label for="cf">Type it again</label><input type="password" id="cf" name="confirm" autocomplete="new-password" minlength="10"></div>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</div>
+{% endblock %}

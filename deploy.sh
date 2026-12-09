@@ -18,6 +18,15 @@ rm -rf "$LIVE/site.new"; cp -a site "$LIVE/site.new"
 rm -rf "$LIVE/site.old"; [ -d "$LIVE/site" ] && mv "$LIVE/site" "$LIVE/site.old"
 mv "$LIVE/site.new" "$LIVE/site"
 cp -f docker-compose.yml "$LIVE/docker-compose.yml"
-cd "$LIVE" && docker compose up -d --force-recreate --remove-orphans
-docker ps --format 'table {{.Names}}\t{{.Status}}' | grep assuredmro || true
+echo "==> Client results portal (assuredmro.com/portal)"
+rm -rf "$LIVE/portal-src"; cp -a portal "$LIVE/portal-src"
+mkdir -p "$LIVE/portal-data" && chown 1000:1000 "$LIVE/portal-data" && chmod 700 "$LIVE/portal-data"
+mkdir -p /root/backups; cp -f portal/backup-portal.sh /root/backup-portal.sh && chmod +x /root/backup-portal.sh
+( crontab -l 2>/dev/null | grep -q backup-portal.sh ) || ( crontab -l 2>/dev/null; echo "23 2 * * * /root/backup-portal.sh >> /root/backups/portal-backup.log 2>&1" ) | crontab -
+# auto-deploy: make sure the every-2-minutes job also watches this repo
+if [ -f /root/autodeploy.sh ] && ! grep -q assuredmro-src /root/autodeploy.sh; then
+  sed -i 's#for src in /root/hhghealth-src#for src in /root/assuredmro-src /root/hhghealth-src#' /root/autodeploy.sh
+fi
+cd "$LIVE" && docker compose up -d --build --force-recreate --remove-orphans
+docker ps --format 'table {{.Names}}\t{{.Status}}' | grep -E 'NAMES|assuredmro' || true
 echo "==> Deploy complete. Rollback: rm -rf $LIVE/site && mv $LIVE/site.old $LIVE/site && cd $LIVE && docker compose up -d --force-recreate"

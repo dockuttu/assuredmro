@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% from "_pill.html" import pill %}{% block title %}{{ a.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ BASE }}/admin/accounts">← All clients</a></p>
+<div class="spread"><h1 style="margin:0">{{ a.name }}</h1><a class="btn" href="{{ BASE }}/admin/results/new?account={{ a.id }}">Post a result for this client</a></div>
+<div class="card">
+  <h2>People who can sign in</h2>
+  {% if people %}
+  <div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+  {% for p in people %}
+  <tr><td>{{ p.name }}</td><td>{{ p.email }}</td>
+  <td>{% if not p.active %}Turned off{% elif not p.pw_hash %}Hasn't set a password yet{% else %}Active{% endif %}</td>
+  <td>{{ local(p.last_login) if p.last_login else '—' }}</td>
+  <td class="row">
+    <form method="post" action="{{ BASE }}/admin/users/{{ p.id }}/link"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" type="submit">{{ 'New password link' if p.pw_hash else 'New setup link' }}</button></form>
+    <form method="post" action="{{ BASE }}/admin/users/{{ p.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn {{ 'danger' if p.active else 'ghost' }} sm" type="submit">{{ 'Turn off' if p.active else 'Turn on' }}</button></form>
+  </td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">No one yet. Add the person who should receive results (the company's designated employer representative or the TPA's contact).</p>{% endif %}
+  <form method="post" action="{{ BASE }}/admin/accounts/{{ a.id }}/users" style="margin-top:18px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid g3">
+      <div><label for="pn">Name</label><input type="text" id="pn" name="name" required></div>
+      <div><label for="pe">Email</label><input type="email" id="pe" name="email" required></div>
+      <div style="align-self:end"><button class="btn" type="submit">Add person and get their link</button></div>
+    </div>
+  </form>
+</div>
+<div class="card">
+  <h2>Account details</h2>
+  <form method="post" action="{{ BASE }}/admin/accounts/{{ a.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid g3">
+      <div><label for="name">Company name</label><input type="text" id="name" name="name" value="{{ a.name }}" required></div>
+      <div><label for="kind">Type</label><select id="kind" name="kind"><option value="employer" {% if a.kind=='employer' %}selected{% endif %}>Employer</option><option value="tpa" {% if a.kind=='tpa' %}selected{% endif %}>TPA / C/TPA / lab</option></select></div>
+      <div><label for="plan">Plan</label><select id="plan" name="plan">{% for k, p in PLANS.items() %}<option value="{{ k }}" {% if a.plan==k %}selected{% endif %}>{{ p.name }}{% if p.base %} (${{ p.base }}/mo){% endif %}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label for="notes">Notes (only staff see these)</label><input type="text" id="notes" name="notes" value="{{ a.notes or '' }}"></div>
+    <label class="check" style="margin-bottom:16px"><input type="checkbox" name="active" value="1" {% if a.active %}checked{% endif %}> Account is active (turn off to block all of this client's sign-ins)</label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Latest results</h2>
+  {% if recent %}
+  <div class="tablewrap"><table><thead><tr><th>Verified</th><th>Donor</th><th>Employer</th><th>Result</th></tr></thead><tbody>
+  {% for r in recent %}<tr><td>{{ nice_date(r.verified_on) }}</td><td><a href="{{ BASE }}/results/{{ r.id }}">{{ r.donor_name }}</a>{% if r.voided %} <span class="pill void">removed</span>{% endif %}</td><td>{{ r.employer or '' }}</td><td>{{ pill(r.result) }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted" style="margin:0">None yet.</p>{% endif %}
+</div>
+{% endblock %}

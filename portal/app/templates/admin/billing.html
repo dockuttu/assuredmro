@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Monthly counts{% endblock %}
+{% block content %}
+<h1>Monthly result counts</h1>
+<form class="card row" method="get" action="{{ BASE }}/admin/billing">
+  <div><label for="month">Month</label><input type="month" id="month" name="month" value="{{ month }}"></div>
+  <button class="btn sm" type="submit" style="align-self:end">Show</button>
+</form>
+<div class="tablewrap"><table><thead><tr><th>Client</th><th>Plan</th><th>Results</th><th>Over the included amount</th><th>Estimated bill</th></tr></thead><tbody>
+{% for l in lines %}
+<tr><td><a href="{{ BASE }}/admin/accounts/{{ l.row.id }}">{{ l.row.name }}</a></td><td>{{ PLANS[l.row.plan].name }}</td><td>{{ l.row.n }}</td><td>{{ l.b.over }}</td><td>{{ '$%.2f'|format(l.b.total) if l.b.total is not none else 'Custom' }}</td></tr>
+{% else %}<tr><td colspan="5">No clients yet.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="muted" style="margin-top:14px">Estimated total for {{ month }}: <b>${{ '%.2f'|format(total) }}</b>. Removed results don't count. The monthly minimum is charged by Square; bill the extra results to the card on file.</p>
+{% endblock %}

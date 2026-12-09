@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}First-time setup{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>First-time setup</h1>
+  <p>Create the main Assured MRO staff login. You need the one-time setup code. It stops working once this account exists.</p>
+  <form method="post" action="{{ BASE }}/setup-admin">
+    <div class="field"><label for="code">Setup code</label><input type="text" id="code" name="code" autocomplete="off" required autofocus></div>
+    <div class="field"><label for="name">Your name</label><input type="text" id="name" name="name" value="{{ name or '' }}" required></div>
+    <div class="field"><label for="email">Your email</label><input type="email" id="email" name="email" value="{{ email or '' }}" autocomplete="username" required></div>
+    <div class="field"><label for="password">Password (at least 10 characters)</label><input type="password" id="password" name="password" autocomplete="new-password" minlength="10" required></div>
+    <div class="field"><label for="confirm">Type it again</label><input type="password" id="confirm" name="confirm" autocomplete="new-password" minlength="10" required></div>
+    <button class="btn" type="submit" style="width:100%">Create staff login</button>
+  </form>
+</div>
+{% endblock %}

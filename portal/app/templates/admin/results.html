@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "_pill.html" import pill %}{% block title %}All results{% endblock %}
+{% block content %}
+<div class="spread"><h1 style="margin:0">All results</h1>
+  <div class="row"><a class="btn ghost sm" href="{{ BASE }}/results.csv?{{ request.url.query }}">Download as spreadsheet</a><a class="btn sm" href="{{ BASE }}/admin/results/new">Post a result</a></div></div>
+<form class="card" method="get" action="{{ BASE }}/admin/results">
+  <div class="grid g4">
+    <div><label for="q">Search name, ID or CCF #</label><input type="search" id="q" name="q" value="{{ q }}"></div>
+    <div><label for="account">Client</label><select id="account" name="account"><option value="">All clients</option>
+      {% for a in accts %}<option value="{{ a.id }}" {% if account == a.id|string %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></div>
+    <div><label for="start">Verified from</label><input type="date" id="start" name="start" value="{{ start }}"></div>
+    <div><label for="end">Verified to</label><input type="date" id="end" name="end" value="{{ end }}"></div>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="btn sm" type="submit">Search</button></div>
+</form>
+{% if rows %}
+<div class="tablewrap"><table><thead><tr><th>Verified</th><th>Donor</th><th>Client</th><th>Employer</th><th>Result</th><th>Opened</th></tr></thead><tbody>
+{% for r in rows %}
+<tr class="clickable" onclick="location.href='{{ BASE }}/results/{{ r.id }}'"><td>{{ nice_date(r.verified_on) }}</td><td><a href="{{ BASE }}/results/{{ r.id }}">{{ r.donor_name }}</a>{% if r.voided %} <span class="pill void">removed</span>{% endif %}</td><td>{{ r.account_name }}</td><td>{{ r.employer or '' }}</td><td>{{ pill(r.result) }}</td><td>{{ 'Yes' if r.first_viewed_at else 'Not yet' }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="card"><p style="margin:0">No results match.</p></div>{% endif %}
+{% endblock %}

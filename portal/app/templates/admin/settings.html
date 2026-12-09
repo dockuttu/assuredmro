@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Email settings{% endblock %}
+{% block content %}
+<h1>Email settings</h1>
+<p class="muted">The portal sends “new result ready” alerts and password links from this mailbox. Emails never include donor names or results.</p>
+<form class="card" method="post" action="{{ BASE }}/admin/settings" style="max-width:760px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid g2">
+    <div class="field"><label for="u">Send from (mailbox)</label><input type="email" id="u" name="smtp_user" value="{{ cfg.smtp_user }}"></div>
+    <div class="field"><label for="p">Mailbox password {% if has_pass %}(saved — leave blank to keep){% endif %}</label><input type="password" id="p" name="smtp_pass" autocomplete="new-password"></div>
+    <div class="field"><label for="h">Mail server</label><input type="text" id="h" name="smtp_host" value="{{ cfg.smtp_host }}"></div>
+    <div class="field"><label for="po">Port</label><input type="text" id="po" name="smtp_port" value="{{ cfg.smtp_port }}"></div>
+  </div>
+  <div class="field"><label for="s">Staff email(s) for notices</label><input type="text" id="s" name="staff_emails" value="{{ cfg.staff_emails }}"></div>
+  <div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" type="submit" name="test" value="1">Save and send me a test</button></div>
+</form>
+{% endblock %}

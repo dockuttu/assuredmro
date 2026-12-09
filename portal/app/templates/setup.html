@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Create your password{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Create your password</h1>
+  <p>Hi {{ target.name }}. You'll sign in with <b>{{ target.email }}</b>.</p>
+  <form method="post" action="{{ BASE }}/setup/{{ token }}">
+    <div class="field"><label for="password">New password (at least 10 characters)</label><input type="password" id="password" name="password" autocomplete="new-password" minlength="10" required autofocus></div>
+    <div class="field"><label for="confirm">Type it again</label><input type="password" id="confirm" name="confirm" autocomplete="new-password" minlength="10" required></div>
+    <button class="btn" type="submit" style="width:100%">Save and sign in</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% from "_pill.html" import pill %}{% block title %}Results{% endblock %}
+{% block content %}
+<div class="spread">
+  <div><h1 style="margin:0">Verified results</h1><div class="muted">{{ user.account_name }}</div></div>
+  <a class="btn ghost sm" href="{{ BASE }}/results.csv?{{ request.url.query }}">Download as spreadsheet</a>
+</div>
+<form class="card" method="get" action="{{ BASE }}/results">
+  <div class="grid g4">
+    <div><label for="q">Search name, ID or CCF #</label><input type="search" id="q" name="q" value="{{ q }}"></div>
+    <div><label for="employer">Employer</label>
+      <select id="employer" name="employer"><option value="">All</option>
+      {% for e in employers %}<option {% if e == employer %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+    <div><label for="start">Verified from</label><input type="date" id="start" name="start" value="{{ start }}"></div>
+    <div><label for="end">Verified to</label><input type="date" id="end" name="end" value="{{ end }}"></div>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="btn sm" type="submit">Search</button>{% if q or employer or start or end %}<a href="{{ BASE }}/results">Clear</a>{% endif %}</div>
+</form>
+{% if rows %}
+<div class="tablewrap"><table>
+  <thead><tr><th>Verified</th><th>Donor</th><th>Employer</th><th>Reason</th><th>Result</th><th>CCF #</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="clickable" onclick="location.href='{{ BASE }}/results/{{ r.id }}'">
+    <td>{{ nice_date(r.verified_on) }}</td>
+    <td><a href="{{ BASE }}/results/{{ r.id }}">{{ r.donor_name }}</a>{% if not r.first_viewed_at %} <span class="pill new">New</span>{% endif %}{% if r.updated_at %} <span class="pill can">Corrected</span>{% endif %}</td>
+    <td>{{ r.employer or '' }}</td><td>{{ r.reason }}</td><td>{{ pill(r.result) }}</td><td>{{ r.ccf_number or '' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+{% else %}
+<div class="card"><h2>No results yet</h2><p>When the MRO verifies a result for your company, it shows up here and we send you an email.</p></div>
+{% endif %}
+{% endblock %}

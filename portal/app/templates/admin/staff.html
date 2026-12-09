@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}Staff{% endblock %}
+{% block content %}
+<h1>Assured MRO staff</h1>
+<p class="muted">Staff can post results and see every client. Only add people who work for Assured MRO, such as an MRO assistant.</p>
+<div class="tablewrap" style="margin-bottom:22px"><table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+{% for p in people %}
+<tr><td>{{ p.name }}</td><td>{{ p.email }}</td><td>{% if not p.active %}Turned off{% elif not p.pw_hash %}Hasn't set a password yet{% else %}Active{% endif %}</td><td>{{ local(p.last_login) if p.last_login else '—' }}</td>
+<td class="row">{% if p.id != user.id %}
+<form method="post" action="{{ BASE }}/admin/users/{{ p.id }}/link"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" type="submit">New link</button></form>
+<form method="post" action="{{ BASE }}/admin/users/{{ p.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn {{ 'danger' if p.active else 'ghost' }} sm" type="submit">{{ 'Turn off' if p.active else 'Turn on' }}</button></form>
+{% else %}<span class="muted">You</span>{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+<form class="card" method="post" action="{{ BASE }}/admin/staff">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Add a staff member</h2>
+  <div class="grid g3">
+    <div><label for="sn">Name</label><input type="text" id="sn" name="name" required></div>
+    <div><label for="se">Email</label><input type="email" id="se" name="email" required></div>
+    <div style="align-self:end"><button class="btn" type="submit">Add and get their link</button></div>
+  </div>
+</form>
+{% endblock %}

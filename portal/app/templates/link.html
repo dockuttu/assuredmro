@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}Sign-in link{% endblock %}
+{% block content %}
+<div class="card" style="max-width:760px">
+  <h1>Sign-in link for {{ who.name }}</h1>
+  {% if emailed %}
+  <div class="flash ok">We're emailing this link to {{ who.email }} now.</div>
+  {% else %}
+  <div class="flash err">Email isn't set up yet, so send this link to {{ who.email }} yourself (text or email).</div>
+  {% endif %}
+  <p>The link works once and expires in 72 hours. It lets {{ who.name }} create a password.</p>
+  <div class="linkbox" id="lnk">{{ link }}</div>
+  <div class="row" style="margin-top:16px">
+    <button class="btn" type="button" onclick="navigator.clipboard.writeText(document.getElementById('lnk').textContent).then(()=>this.textContent='Copied')">Copy link</button>
+    <a class="btn ghost" href="{{ BASE }}{{ back }}">Done</a>
+  </div>
+</div>
+{% endblock %}

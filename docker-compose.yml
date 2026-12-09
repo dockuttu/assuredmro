@@ -19,6 +19,37 @@ services:
       - "traefik.http.middlewares.amro-www-redirect.redirectregex.replacement=https://assuredmro.com/$${1}"
       - "traefik.http.middlewares.amro-www-redirect.redirectregex.permanent=true"
       - "traefik.http.services.assuredmro.loadbalancer.server.port=80"
+  assuredmro-portal:
+    build: ./portal-src
+    image: assuredmro-portal:latest
+    container_name: assuredmro-portal
+    restart: always
+    environment:
+      - BASE_PATH=/portal
+      - PUBLIC_URL=https://assuredmro.com
+      - PORTAL_DB=/data/portal.db
+      - TZ=America/New_York
+      # SHA-256 of the one-time staff setup code; only usable until the first staff login exists
+      - PORTAL_BOOTSTRAP_SHA256=c2f97fb131c56c0ce3e1f6b51974632fb3775575a6fb68788741b8567abea386
+    volumes:
+      - ./portal-data:/data
+    networks:
+      - root_default
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.amroportal.rule=Host(`assuredmro.com`) && PathPrefix(`/portal`)"
+      - "traefik.http.routers.amroportal.priority=1000"
+      - "traefik.http.routers.amroportal.entrypoints=websecure"
+      - "traefik.http.routers.amroportal.tls=true"
+      - "traefik.http.routers.amroportal.tls.certresolver=mytlschallenge"
+      - "traefik.http.services.amroportal.loadbalancer.server.port=8000"
+      # plain http://assuredmro.com/portal -> https
+      - "traefik.http.routers.amroportal-http.rule=Host(`assuredmro.com`) && PathPrefix(`/portal`)"
+      - "traefik.http.routers.amroportal-http.priority=1000"
+      - "traefik.http.routers.amroportal-http.entrypoints=web"
+      - "traefik.http.routers.amroportal-http.middlewares=amro-https"
+      - "traefik.http.middlewares.amro-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.amro-https.redirectscheme.permanent=true"
 networks:
   root_default:
     external: true

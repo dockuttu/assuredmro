@@ -15,3 +15,14 @@ On the VPS: `cd /root/assuredmro-src && ./deploy.sh` (auto-runs from the autodep
 
 ## DNS
 A @ 31.97.135.220 · A www 31.97.135.220
+
+## Client results portal — assuredmro.com/portal
+`portal/` is a small FastAPI + SQLite app (same pattern as the HHG time clock). Staff post MRO-verified results
+(with the signed report or CCF as a PDF/JPG/PNG); client users (TPAs or employers) sign in to view and download them.
+- Data lives on the VPS in `/root/assuredmro/portal-data` (database, uploaded reports, session key). Nightly backup:
+  `/root/backup-portal.sh` → `/root/backups/portal/portal-YYYY-MM-DD.tgz` (kept 90 days).
+- First staff login: open https://assuredmro.com/portal/ and enter the one-time setup code (its SHA-256 is in
+  docker-compose.yml). The setup page closes once a staff login exists.
+- Email alerts ("new result ready", password links) go out from info@assuredmro.com once the mailbox password is
+  entered under Email settings. Emails never include donor names or results.
+- Tests: `cd portal && python3 tests/test_portal.py`

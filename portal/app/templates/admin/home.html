@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% from "_pill.html" import pill %}{% block title %}Staff home{% endblock %}
+{% block content %}
+<div class="spread"><h1 style="margin:0">Hi {{ user.name.split(' ')[0] }}</h1><a class="btn" href="{{ BASE }}/admin/results/new">Post a result</a></div>
+{% if not mail_ready %}<div class="flash err">Email is off, so clients won't get “new result” alerts. <a href="{{ BASE }}/admin/settings">Add the mailbox password</a> to turn it on.</div>{% endif %}
+<div class="grid g3">
+  <div class="card"><div class="big">{{ stats.month }}</div><div class="muted">Results posted this month</div></div>
+  <div class="card"><div class="big">{{ stats.unseen }}</div><div class="muted">Results clients haven't opened</div></div>
+  <div class="card"><div class="big">{{ stats.accounts }}</div><div class="muted">Active client accounts</div></div>
+</div>
+<div class="card">
+  <h2>FMCSA Clearinghouse to-do</h2>
+  {% if todo %}
+  <p>These FMCSA positives and refusals haven't been marked as reported. Report each one in the <a href="https://clearinghouse.fmcsa.dot.gov/" target="_blank" rel="noopener">Clearinghouse</a>, then mark it here.</p>
+  <div class="tablewrap"><table><thead><tr><th>Verified</th><th>Donor</th><th>Client</th><th>Result</th><th></th></tr></thead><tbody>
+  {% for r in todo %}
+  <tr><td>{{ nice_date(r.verified_on) }}</td><td><a href="{{ BASE }}/results/{{ r.id }}">{{ r.donor_name }}</a></td><td>{{ r.account_name }}</td><td>{{ pill(r.result) }}</td>
+  <td><form method="post" action="{{ BASE }}/admin/results/{{ r.id }}/clearinghouse" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="date" name="on" style="width:180px"><button class="btn sm" type="submit">Mark reported</button></form></td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<p class="muted" style="margin:0">Nothing waiting. All FMCSA positives and refusals are marked as reported.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>Recently posted</h2>
+  {% if recent %}
+  <div class="tablewrap"><table><thead><tr><th>Posted</th><th>Donor</th><th>Client</th><th>Result</th><th>Client opened</th></tr></thead><tbody>
+  {% for r in recent %}
+  <tr><td>{{ local(r.posted_at) }}</td><td><a href="{{ BASE }}/results/{{ r.id }}">{{ r.donor_name }}</a>{% if r.voided %} <span class="pill void">removed</span>{% endif %}</td><td>{{ r.account_name }}</td><td>{{ pill(r.result) }}</td><td>{{ local(r.first_viewed_at) if r.first_viewed_at else 'Not yet' }}</td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<p class="muted" style="margin:0">No results posted yet. Start by <a href="{{ BASE }}/admin/accounts">adding a client</a>.</p>{% endif %}
+</div>
+{% endblock %}

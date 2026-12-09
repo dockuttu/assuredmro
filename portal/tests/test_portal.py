@@ -1,0 +1,161 @@
+"""End-to-end check of the results portal. Run: python -m pytest -q tests  (or python tests/test_portal.py)"""
+import hashlib
+import os
+import re
+import sys
+import tempfile
+
+TMP = tempfile.mkdtemp()
+os.environ.update(PORTAL_DB=os.path.join(TMP, "portal.db"), PORTAL_INSECURE_COOKIES="1", PORTAL_NO_EMAIL="1",
+                  PORTAL_BOOTSTRAP_SHA256=hashlib.sha256(b"TESTCODE").hexdigest(), PUBLIC_URL="http://testserver")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from fastapi.testclient import TestClient  # noqa: E402
+from app.main import app  # noqa: E402
+
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def csrf_of(html: str) -> str:
+    return re.search(r'name="csrf" value="([0-9a-f]+)"', html).group(1)
+
+
+def link_of(html: str) -> str:
+    return re.search(r"/portal/setup/[A-Za-z0-9_-]+", html).group(0)
+
+
+def test_full_flow():
+    with TestClient(app) as staff, TestClient(app) as client, TestClient(app) as outsider:
+        # first visit goes to first-time setup; wrong code refused
+        r = staff.get("/portal/", follow_redirects=False)
+        assert r.headers["location"].endswith("/portal/setup-admin")
+        r = staff.post("/portal/setup-admin", data=dict(code="NOPE", name="Robin Arora", email="robin@x.com",
+                                                        password="longpassword1", confirm="longpassword1"))
+        assert r.status_code == 400 and "setup code isn" in r.text
+        r = staff.post("/portal/setup-admin", data=dict(code="test-code", name="Robin Arora", email="robin@x.com",
+                                                        password="longpassword1", confirm="longpassword1"))
+        assert r.status_code == 200 and "Hi Robin" in r.text
+        # setup page is closed once an admin exists
+        assert staff.get("/portal/setup-admin", follow_redirects=False).status_code == 303
+
+        # add a TPA client and a person
+        page = staff.get("/portal/admin/accounts").text
+        r = staff.post("/portal/admin/accounts", data=dict(csrf=csrf_of(page), name="Anytime C/TPA Services",
+                                                           kind="tpa", plan="ess"))
+        assert "Anytime C/TPA Services" in r.text
+        aid = int(re.search(r"/admin/accounts/(\d+)", str(r.url)).group(1))
+        r = staff.post(f"/portal/admin/accounts/{aid}/users",
+                       data=dict(csrf=csrf_of(r.text), name="Michelle Diaz", email="michelle@x.com"))
+        assert "Sign-in link for Michelle Diaz" in r.text and "send this link" in r.text
+        setup_link = link_of(r.text)
+
+        # missing CSRF is refused
+        r = staff.post("/portal/admin/accounts", data=dict(name="Sneaky"))
+        assert "try that again" in r.text
+        # cross-site post is blocked
+        r = staff.post("/portal/admin/accounts", data=dict(name="X"), headers={"origin": "https://evil.example"})
+        assert r.status_code == 403
+
+        # post two results (one with a PDF, one FMCSA positive without the Clearinghouse date)
+        page = staff.get("/portal/admin/results/new").text
+        r = staff.post("/portal/admin/results/new", data=dict(
+            csrf=csrf_of(page), account_id=str(aid), employer="Big Rig LLC", donor_name="John Driver", donor_id="1234",
+            ccf_number="A123", collected_on="2026-12-01", verified_on="2026-12-03", program="DOT – FMCSA",
+            reason="Pre-employment", result="Negative", email_client="1", next="view"),
+            files={"file": ("ccf.pdf", PDF, "application/pdf")})
+        assert r.status_code == 200 and "John Driver" in r.text and "Open MRO report" in r.text
+        rid1 = int(re.search(r"/results/(\d+)", str(r.url)).group(1))
+        r = staff.post("/portal/admin/results/new", data=dict(
+            csrf=csrf_of(page), account_id=str(aid), employer="Small Haul Inc", donor_name="Jane Hauler",
+            verified_on="2026-12-04", program="DOT – FMCSA", reason="Random", result="Positive", next="view"))
+        assert "list the substance" in r.text
+        r = staff.post("/portal/admin/results/new", data=dict(
+            csrf=csrf_of(page), account_id=str(aid), employer="Small Haul Inc", donor_name="Jane Hauler",
+            verified_on="2026-12-04", program="DOT – FMCSA", reason="Random", result="Positive",
+            substances="Marijuana metabolite", next="view"))
+        assert "report it in the FMCSA Clearinghouse" in r.text
+        rid2 = int(re.search(r"/results/(\d+)", str(r.url)).group(1))
+        # a non-PDF upload is refused
+        r = staff.post("/portal/admin/results/new", data=dict(
+            csrf=csrf_of(page), account_id=str(aid), donor_name="Bad File", verified_on="2026-12-04",
+            program="Non-DOT", reason="Random", result="Negative"), files={"file": ("x.pdf", b"MZ\x90\x00evil", "application/pdf")})
+        assert "PDF, JPG or PNG" in r.text
+
+        # staff home shows the Clearinghouse to-do; mark it reported
+        home = staff.get("/portal/admin").text
+        assert "Jane Hauler" in home and "Mark reported" in home
+        staff.post(f"/portal/admin/results/{rid2}/clearinghouse", data=dict(csrf=csrf_of(home), on="2026-12-05"))
+        assert "Nothing waiting" in staff.get("/portal/admin").text
+
+        # client sets password via the link and sees only their results
+        assert client.get(link_of(setup_link)).status_code == 200
+        r = client.post(setup_link, data=dict(password="short", confirm="short"))
+        assert "at least 10" in r.text
+        r = client.post(setup_link, data=dict(password="michellepw123", confirm="michellepw123"))
+        assert "Verified results" in r.text and "John Driver" in r.text and "Jane Hauler" in r.text
+        assert r.text.count("pill new") == 2
+        # the link only works once
+        assert outsider.get(setup_link).status_code == 410
+        # client opens a result and its PDF
+        r = client.get(f"/portal/results/{rid1}")
+        assert "Big Rig LLC" in r.text
+        f = client.get(f"/portal/results/{rid1}/file?download=1")
+        assert f.status_code == 200 and f.content == PDF and "attachment" in f.headers["content-disposition"]
+        assert client.get("/portal/results").text.count("pill new") == 1
+        # filter by employer, CSV export
+        assert "John Driver" not in client.get("/portal/results?employer=Small+Haul+Inc").text
+        csv = client.get("/portal/results.csv").text
+        assert "Jane Hauler" in csv and "Marijuana metabolite" in csv
+        # clients can't reach staff pages
+        r = client.get("/portal/admin", follow_redirects=False)
+        assert r.status_code == 303 and "/portal/admin" not in r.headers["location"].split("?")[0][-6:]
+
+        # a second client can't see the first client's results
+        page = staff.get("/portal/admin/accounts").text
+        r = staff.post("/portal/admin/accounts", data=dict(csrf=csrf_of(page), name="Other Co", kind="employer", plan="ess"))
+        aid2 = int(re.search(r"/admin/accounts/(\d+)", str(r.url)).group(1))
+        r = staff.post(f"/portal/admin/accounts/{aid2}/users", data=dict(csrf=csrf_of(r.text), name="Olly", email="olly@x.com"))
+        other_link = link_of(r.text)
+        outsider.post(other_link, data=dict(password="ollypassword1", confirm="ollypassword1"))
+        assert outsider.get(f"/portal/results/{rid1}").status_code == 404
+        assert outsider.get(f"/portal/results/{rid1}/file").status_code == 404
+        assert "John Driver" not in outsider.get("/portal/results.csv").text
+
+        # correction shows as corrected; removal hides it from the client
+        page = staff.get(f"/portal/admin/results/{rid1}/edit").text
+        r = staff.post(f"/portal/admin/results/{rid1}/edit", data=dict(
+            csrf=csrf_of(page), account_id=str(aid), employer="Big Rig LLC", donor_name="John Driver", donor_id="1234",
+            ccf_number="A123", collected_on="2026-12-01", verified_on="2026-12-03", program="DOT – FMCSA",
+            reason="Pre-employment", result="Negative – dilute", comments="Dilute specimen."))
+        assert "Corrected on" in r.text
+        assert "Corrected" in client.get("/portal/results").text
+        r = staff.post(f"/portal/admin/results/{rid2}/void", data=dict(csrf=csrf_of(r.text), reason="Wrong client"))
+        assert "Removed from the client" in r.text
+        assert "Jane Hauler" not in client.get("/portal/results").text
+
+        # billing count: 1 result this month on Essentials -> $49
+        b = staff.get("/portal/admin/billing?month=2026-12").text
+        assert "$49.00" in b
+
+        # lockout after 5 bad passwords
+        with TestClient(app) as bad:
+            for _ in range(5):
+                bad.post("/portal/login", data=dict(email="michelle@x.com", password="wrongwrong1"))
+            r = bad.post("/portal/login", data=dict(email="michelle@x.com", password="michellepw123"))
+            assert r.status_code == 429
+
+        # activity log captured views and downloads
+        log = staff.get("/portal/admin/audit").text
+        for word in ("view result", "download file", "result posted", "result changed", "login failed"):
+            assert word in log, word
+
+        # turning off the account signs the client out
+        page = staff.get(f"/portal/admin/accounts/{aid}").text
+        staff.post(f"/portal/admin/accounts/{aid}", data=dict(csrf=csrf_of(page), name="Anytime C/TPA Services",
+                                                              kind="tpa", plan="ess"))
+        assert client.get("/portal/results", follow_redirects=False).status_code == 303
+
+
+if __name__ == "__main__":
+    test_full_flow()
+    print("portal tests passed")

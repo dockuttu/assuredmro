@@ -1,0 +1,4 @@
+{%- macro pill(res) -%}
+{%- set cls = 'neg' if res.startswith('Negative') else ('pos' if res == 'Positive' else ('ref' if res.startswith('Refusal') else 'can')) -%}
+<span class="pill {{ cls }}">{{ res }}</span>
+{%- endmacro -%}
