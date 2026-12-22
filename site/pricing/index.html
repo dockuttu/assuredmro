@@ -32,6 +32,7 @@
       <a href="/#credentials">Credentials</a>
       <a href="/pricing/">Pricing</a>
       <a href="/#faq">FAQ</a>
+      <a href="/portal/signup">Sign up</a>
       <a href="/portal/">Client login</a>
       <a class="btn sm" href="#estimate">Get a quote</a>
     </nav>
@@ -60,7 +61,7 @@
           <li>Secure online results portal</li>
           <li>Best for small fleets, employers and new TPAs</li>
         </ul>
-        <a class="btn ghost" href="https://square.link/u/0xxyrz6W" target="_blank" rel="noopener">Start Essentials</a>
+        <a class="btn ghost" href="/portal/signup?plan=ess">Start Essentials</a>
       </div>
       <div class="plan featured">
         <span class="tag">Most popular</span>
@@ -73,7 +74,7 @@
           <li>Monthly results summary report</li>
           <li>Best for 15 to 25 tests a month</li>
         </ul>
-        <a class="btn" href="https://square.link/u/SGG3xi2o" target="_blank" rel="noopener">Start Plus</a>
+        <a class="btn" href="/portal/signup?plan=plus">Start Plus</a>
       </div>
       <div class="plan">
         <h3>TPA / Lab</h3>
@@ -85,10 +86,10 @@
           <li>$8 each for results over 2,000</li>
           <li>Portal results sorted by each employer client</li>
         </ul>
-        <a class="btn ghost" href="https://square.link/u/RiPPXjiL" target="_blank" rel="noopener">Start TPA / Lab</a>
+        <a class="btn ghost" href="/portal/signup?plan=tpa">Start TPA / Lab</a>
       </div>
     </div>
-    <p class="hint" style="margin-top:18px;font-size:17px;font-weight:700;color:#0b2545;background:#e1f4ef;border:1px solid #9fd9d2;border-radius:10px;padding:12px 16px"><strong>At checkout, choose &ldquo;Subscription &ndash; Monthly.&rdquo;</strong> Square also shows a &ldquo;One-time purchase&rdquo; option; please don't pick it, because your plan is billed every month.</p>
+    <p class="hint" style="margin-top:18px;font-size:17px;font-weight:700;color:#0b2545;background:#e1f4ef;border:1px solid #9fd9d2;border-radius:10px;padding:12px 16px"><strong>Sign up online in about 2 minutes.</strong> You'll create your portal login, then pay your first month by card through Square. At checkout, choose &ldquo;Subscription &ndash; Monthly.&rdquo;</p>
     <p class="hint" style="margin-top:12px">Plans renew monthly and you can cancel anytime. Checkout is handled securely by Square and may show our parent company, HHG Health. Results above your plan's included amount are billed monthly to the card on file. TPAs can start on any plan: a new or small TPA usually saves the most on Essentials or Plus.</p>
   </div>
 </section>
@@ -151,8 +152,8 @@
           <tbody id="rRows"></tbody>
         </table>
         <a class="btn light" id="rQuote" href="https://form.jotform.com/262617390750055" target="_blank" rel="noopener">Lock in this rate: request my quote</a>
-        <a class="btn" id="rStart" href="#" target="_blank" rel="noopener" style="background:#46c2b4;border-color:#46c2b4;color:#0b2545 !important">Start this plan now</a>
-        <p style="margin:10px 0 0;font-size:15px;font-weight:700;color:#cfe9e5">At checkout, choose &ldquo;Subscription &ndash; Monthly.&rdquo;</p>
+        <a class="btn" id="rStart" href="#" style="background:#46c2b4;border-color:#46c2b4;color:#0b2545 !important">Start this plan now</a>
+        <p style="margin:10px 0 0;font-size:15px;font-weight:700;color:#cfe9e5">Create your login, then pay by card. Takes about 2 minutes.</p>
         <div class="fine" id="rFine">This is an estimate. Your final price is confirmed in your quote. Volume over 5,000 a month gets custom pricing.</div>
       </div>
     </div>
@@ -185,7 +186,7 @@
         <p>Email: <a href="mailto:info@assuredmro.com">info@assuredmro.com</a></p>
       </div>
       <div><h4>Services</h4><ul><li><a href="/dot-mro-services/">DOT MRO services</a></li><li><a href="/non-dot-drug-testing-mro/">Non-DOT MRO review</a></li><li><a href="/mro-services-for-tpas/">MRO for TPAs</a></li></ul></div>
-      <div><h4>Company</h4><ul><li><a href="/#services">Services</a></li><li><a href="/#credentials">Credentials</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/portal/">Client login</a></li></ul></div>
+      <div><h4>Company</h4><ul><li><a href="/#services">Services</a></li><li><a href="/#credentials">Credentials</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/portal/signup">Sign up online</a></li><li><a href="/portal/">Client login</a></li></ul></div>
       <div><h4>Get started</h4><ul><li><a href="#estimate">Cost estimator</a></li><li><a href="https://form.jotform.com/262617390750055" target="_blank" rel="noopener">Request a quote</a></li></ul></div>
     </div>
     <div class="legal">&copy; <span id="yr">2026</span> Assured MRO, a dba of Huntington Hospitalist Group Inc. Assured MRO provides medical review officer services only. It does not provide collection, laboratory, or substance abuse professional (SAP) services. Please do not send donor health information through this website.</div>
@@ -196,7 +197,7 @@
 (function(){
   document.getElementById('yr').textContent=new Date().getFullYear();
   var FORM='https://form.jotform.com/262617390750055';
-  var LINKS={ess:'https://square.link/u/0xxyrz6W',plus:'https://square.link/u/SGG3xi2o',tpa:'https://square.link/u/RiPPXjiL'};
+  var LINKS={ess:'/portal/signup?plan=ess',plus:'/portal/signup?plan=plus',tpa:'/portal/signup?plan=tpa'};
   var PLAN_LABEL={ess:'Employer Essentials – $49/mo minimum',plus:'Employer Plus – $149/mo minimum',tpa:'TPA / Lab – $199/mo minimum'};
   var PLAN_NAME={ess:'Employer Essentials',plus:'Employer Plus',tpa:'TPA / Lab'};
   var state={aud:'employer',prog:'DOT + Non-DOT'};

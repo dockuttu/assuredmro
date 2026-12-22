@@ -19,6 +19,7 @@ DEFAULTS = {
     "smtp_user": "info@assuredmro.com",
     "smtp_pass": "",
     "staff_emails": "info@assuredmro.com",
+    "lead_emails": "robinarora@gmail.com",   # new signups and "I've paid" notices go here too
 }
 
 
@@ -42,10 +43,25 @@ def staff(cfg: dict) -> list[str]:
     return [a.strip() for a in cfg["staff_emails"].replace(";", ",").split(",") if "@" in a]
 
 
-def _send(cfg: dict, to: list[str], subject: str, body: str):
+def _split(v: str) -> list[str]:
+    return [a.strip() for a in (v or "").replace(";", ",").split(",") if "@" in a]
+
+
+def leads(cfg: dict) -> list[str]:
+    """Where new-signup notices go: the lead email(s) plus the staff list, no repeats."""
+    out = []
+    for a in _split(cfg.get("lead_emails", "")) + staff(cfg):
+        if a.lower() not in [x.lower() for x in out]:
+            out.append(a)
+    return out
+
+
+def _send(cfg: dict, to: list[str], subject: str, body: str, reply_to: str | None = None):
     msg = EmailMessage()
     msg["From"] = formataddr(("Assured MRO", cfg["smtp_user"]))
     msg["To"] = ", ".join(to)
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg["Subject"] = subject
     msg["Message-ID"] = make_msgid(domain=cfg["smtp_user"].split("@")[-1])
     msg.set_content(body)
@@ -69,7 +85,7 @@ def _send(cfg: dict, to: list[str], subject: str, body: str):
             pass
 
 
-def send_now(to: list[str], subject: str, body: str) -> str | None:
+def send_now(to: list[str], subject: str, body: str, reply_to: str | None = None) -> str | None:
     """Returns None on success, or a short plain-English error."""
     cfg = config()
     if not ready(cfg):
@@ -77,7 +93,7 @@ def send_now(to: list[str], subject: str, body: str) -> str | None:
     if not to:
         return "No one to send to."
     try:
-        _send(cfg, to, subject, body)
+        _send(cfg, to, subject, body, reply_to)
         return None
     except smtplib.SMTPAuthenticationError:
         return "The mail server turned down the email address or password."
@@ -85,11 +101,15 @@ def send_now(to: list[str], subject: str, body: str) -> str | None:
         return f"Couldn't send: {str(e)[:300]}"
 
 
-def send_later(to: list[str], subject: str, body: str, what: str):
+SENT_IN_TESTS: list = []
+
+
+def send_later(to: list[str], subject: str, body: str, what: str, reply_to: str | None = None):
     if os.environ.get("PORTAL_NO_EMAIL") == "1":
+        SENT_IN_TESTS.append({"to": to, "subject": subject, "body": body, "what": what, "reply_to": reply_to})
         return
     def run():
-        err = send_now(to, subject, body)
+        err = send_now(to, subject, body, reply_to)
         try:
             with db.tx() as c:
                 db.audit(c, None, "email_failed" if err else "email_sent", what=what, to=to, error=err)

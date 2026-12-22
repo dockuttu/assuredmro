@@ -2,6 +2,17 @@
 {% block content %}
 <p><a href="{{ BASE }}/admin/accounts">← All clients</a></p>
 <div class="spread"><h1 style="margin:0">{{ a.name }}</h1><a class="btn" href="{{ BASE }}/admin/results/new?account={{ a.id }}">Post a result for this client</a></div>
+<div class="card" {% if a.source == 'signup' and not a.paid_on %}style="border-left:6px solid var(--teal)"{% endif %}>
+  <h2>Payment{% if a.source == 'signup' %} <span class="muted" style="font-size:17px">(signed up online {{ local(a.created_at) }})</span>{% endif %}</h2>
+  {% if a.source == 'signup' %}<p>Phone: <b>{{ a.contact_phone or '—' }}</b> · State(s): <b>{{ a.state or '—' }}</b> · Tests a month: <b>{{ a.volume or '—' }}</b> · Programs: <b>{{ a.programs or '—' }}</b></p>{% endif %}
+  {% if a.paid_on %}
+  <p>First payment received <b>{{ nice_date(a.paid_on) }}</b>.</p>
+  <form method="post" action="{{ BASE }}/admin/accounts/{{ a.id }}/paid"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="clear" value="1"><button class="btn ghost sm" type="submit">Undo</button></form>
+  {% else %}
+  <p>{% if a.told_paid_at %}<b>The client said they paid on {{ local(a.told_paid_at) }}.</b> {% endif %}Check Square, then mark it here.</p>
+  <form method="post" action="{{ BASE }}/admin/accounts/{{ a.id }}/paid" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="date" name="paid_on" value="{{ today }}" style="width:200px"><button class="btn sm" type="submit">Mark payment received</button></form>
+  {% endif %}
+</div>
 <div class="card">
   <h2>Service agreement</h2>
   {% if agr %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="card" style="max-width:820px;margin:0 auto 22px">
+  <h1>Sign up for Assured MRO</h1>
+  <p style="font-size:19px">Takes about 2 minutes. You'll create your login here, then pay your first month by card through Square. No setup fee, month to month, cancel anytime.</p>
+  <form method="post" action="{{ BASE }}/signup" autocomplete="on">
+    <input type="hidden" name="t" value="{{ t }}">
+    <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+
+    <h2>Your plan</h2>
+    <div class="grid g3" role="radiogroup" aria-label="Plan">
+      {% for k in SIGNABLE_PLANS %}{% set p = PLANS[k] %}
+      <label class="plan-pick"><input type="radio" name="plan" value="{{ k }}" {% if v.plan == k %}checked{% endif %}>
+        <span><b>{{ p.name }}</b><br><span class="price">${{ p.base }}/month</span><br>
+        {% if k == 'tpa' %}20 results included, then $9 to $8 each{% else %}{{ p.incl }} results included, then ${{ '%.2f'|format(p.over) }} each{% endif %}</span></label>
+      {% endfor %}
+    </div>
+
+    <h2 style="margin-top:26px">Your company</h2>
+    <div class="grid g2">
+      <div class="field"><label for="company">Company name</label><input type="text" id="company" name="company" value="{{ v.company or '' }}" required maxlength="160" autocomplete="organization"></div>
+      <div class="field"><label for="kind">You are a…</label><select id="kind" name="kind">{% for k, label in SIGNUP_KINDS.items() %}<option value="{{ k }}" {% if v.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="state">State(s) where you test</label><input type="text" id="state" name="state" value="{{ v.state or '' }}" maxlength="80" placeholder="e.g. Ohio, West Virginia"></div>
+      <div class="field"><label for="volume">About how many tests a month?</label><input type="text" id="volume" name="volume" value="{{ v.volume or '' }}" maxlength="40" placeholder="e.g. 10"></div>
+      <div class="field"><label for="programs">Testing programs</label><select id="programs" name="programs"><option value="">Pick one</option>{% for x in SIGNUP_PROGRAMS %}<option {% if v.programs == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+    </div>
+
+    <h2 style="margin-top:10px">Your login</h2>
+    <div class="grid g2">
+      <div class="field"><label for="name">Your full name</label><input type="text" id="name" name="name" value="{{ v.name or '' }}" required maxlength="120" autocomplete="name"></div>
+      <div class="field"><label for="phone">Phone</label><input type="tel" id="phone" name="phone" value="{{ v.phone or '' }}" required maxlength="40" autocomplete="tel"></div>
+      <div class="field"><label for="email">Work email (this is your login)</label><input type="email" id="email" name="email" value="{{ v.email or '' }}" required autocomplete="email"></div>
+      <div></div>
+      <div class="field"><label for="password">Create a password (10+ characters)</label><input type="password" id="password" name="password" required minlength="10" autocomplete="new-password"></div>
+      <div class="field"><label for="confirm">Type it again</label><input type="password" id="confirm" name="confirm" required minlength="10" autocomplete="new-password"></div>
+    </div>
+    <label class="check" style="margin:6px 0 20px"><input type="checkbox" name="agree" value="1" required> I understand my plan is billed monthly by card, and results over my plan's included amount are billed at the rate shown. I'll sign the full service agreement in the portal.</label>
+    <button class="btn" type="submit" style="width:100%;font-size:20px">Create my account and continue to payment</button>
+  </form>
+  <p style="margin:18px 0 0">Already have an account? <a href="{{ BASE }}/login">Sign in</a>. Questions first? Email <a href="mailto:info@assuredmro.com">info@assuredmro.com</a>.</p>
+</div>
+{% endblock %}

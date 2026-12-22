@@ -63,3 +63,10 @@ footer.foot{max-width:1200px;margin:0 auto;padding:0 20px 40px;color:#3c4757;fon
 .sigbox{border:3px solid var(--navy);border-radius:12px;padding:20px 24px;background:#fff}
 .sigline{font-family:"Brush Script MT","Segoe Script","Snell Roundhand",cursive;font-size:34px;color:var(--navy);border-bottom:2px solid var(--ink);padding:4px 8px;display:inline-block;min-width:320px}
 @media print{.top,footer.foot,.noprint{display:none !important}body{background:#fff}.agreement{border:0;max-height:none;padding:0}main{padding:0}}
+
+/* signup + getting started */
+.plan-pick{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;font-size:17px;font-weight:600;color:#111827;line-height:1.45}
+.plan-pick input{margin-top:5px;width:20px;height:20px;flex:none}
+.plan-pick:has(input:checked){border-color:var(--teal);background:#e9f7f4}
+.plan-pick .price{font-size:22px;font-weight:800;color:var(--navy)}
+.step.done{border-left:6px solid var(--teal)}

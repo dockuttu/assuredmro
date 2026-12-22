@@ -178,6 +178,66 @@ def test_full_flow():
         assert client.get("/portal/results", follow_redirects=False).status_code == 303
 
 
+
+
+def test_online_signup():
+    import app.main as m
+    from app import mailer
+    with TestClient(app) as visitor, TestClient(app) as staff:
+        good = dict(company="Onyx Test LLC", kind="tpa", name="Oneshia Test", email="oneshia@test.com",
+                    phone="(404) 555-0100", state="Oklahoma", volume="100", programs="Both DOT and non-DOT",
+                    plan="ess", password="longpassword9", confirm="longpassword9", agree="1")
+        r = visitor.get("/portal/signup?plan=plus")
+        assert r.status_code == 200 and 'value="plus" checked' in r.text
+        t = re.search(r'name="t" value="([^"]+)"', r.text).group(1)
+        # submitted too fast (or a bot) is turned away and nothing is created
+        r = visitor.post("/portal/signup", data=dict(good, t=t))
+        assert r.status_code == 400 and "try again" in r.text
+        real_age = m.form_age
+        m.form_age = lambda tok: 30.0
+        try:
+            r = visitor.post("/portal/signup", data=dict(good, t=t, website="spam.example"))
+            assert r.status_code == 400
+            r = visitor.post("/portal/signup", data=dict(good, t=t, confirm="different123"))
+            assert r.status_code == 400 and "match" in r.text
+            mailer.SENT_IN_TESTS.clear()
+            r = visitor.post("/portal/signup", data=dict(good, t=t))
+            assert r.status_code == 200 and "Pay $49 with Square" in r.text and "square.link/u/0xxyrz6W" in r.text
+            sent = {e["what"]: e for e in mailer.SENT_IN_TESTS}
+            assert "robinarora@gmail.com" in sent["signup_lead"]["to"]
+            assert sent["signup_lead"]["reply_to"] == "oneshia@test.com" and "Onyx Test LLC" in sent["signup_lead"]["subject"]
+            assert "(404) 555-0100" in sent["signup_lead"]["body"]
+            assert sent["signup_welcome"]["to"] == ["oneshia@test.com"]
+            # the same email can't sign up twice
+            r = TestClient(app).post("/portal/signup", data=dict(good, t=t))
+            assert r.status_code == 409
+            # "I've paid" emails Robin once
+            mailer.SENT_IN_TESTS.clear()
+            page = visitor.get("/portal/start").text
+            r = visitor.post("/portal/start/paid", data=dict(csrf=csrf_of(page)))
+            assert "let our team know" in r.text
+            visitor.post("/portal/start/paid", data=dict(csrf=csrf_of(r.text)))
+            paid = [e for e in mailer.SENT_IN_TESTS if e["what"] == "client_says_paid"]
+            assert len(paid) == 1 and "robinarora@gmail.com" in paid[0]["to"]
+            # results still need the agreement
+            r = visitor.get("/portal/results")
+            assert "sign the service agreement" in r.text
+        finally:
+            m.form_age = real_age
+        # staff see the signup on their home page and can mark it paid
+        staff.post("/portal/login", data=dict(email="robin@x.com", password="longpassword1"))
+        home = staff.get("/portal/admin").text
+        assert "waiting on payment" in home and "Onyx Test LLC" in home
+        aid = int(re.search(r'/admin/accounts/(\d+)">Onyx Test LLC', home).group(1))
+        page = staff.get(f"/portal/admin/accounts/{aid}").text
+        assert "(404) 555-0100" in page and "said they paid" in page
+        r = staff.post(f"/portal/admin/accounts/{aid}/paid", data=dict(csrf=csrf_of(page), paid_on="2026-12-22"))
+        assert "Payment marked as received" in r.text
+        assert "waiting on payment" not in staff.get("/portal/admin").text
+        assert "Paid Dec 22, 2026" in staff.get("/portal/admin/accounts").text
+
+
 if __name__ == "__main__":
     test_full_flow()
+    test_online_signup()
     print("portal tests passed")

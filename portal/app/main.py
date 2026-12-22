@@ -17,6 +17,7 @@ from fastapi import APIRouter, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from markupsafe import Markup
 import markdown as md
 
@@ -43,6 +44,15 @@ PLANS = {
     "custom": {"name": "Custom pricing", "base": None, "incl": None, "over": None},
 }
 TPA_TIERS = [(21, 500, 9.00), (501, 2000, 8.50), (2001, 10**9, 8.00)]
+# Square checkout links for each plan (the same ones on assuredmro.com/pricing)
+PAY_LINKS = {
+    "ess": "https://square.link/u/0xxyrz6W",
+    "plus": "https://square.link/u/SGG3xi2o",
+    "tpa": "https://square.link/u/RiPPXjiL",
+}
+SIGNUP_KINDS = {"employer": "Employer", "tpa": "TPA / C/TPA", "lab": "Lab or collection site"}
+SIGNUP_PROGRAMS = ["DOT", "Non-DOT", "Both DOT and non-DOT"]
+SIGNUPS_PER_IP_PER_HOUR = 5
 
 # ---- service agreement (signed in the portal) ----
 AGREEMENT_VERSION = "2026-12-09"
@@ -264,7 +274,13 @@ def home(request: Request):
         with db.ro() as c:
             has_admin = c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
         return go("/login" if has_admin else "/setup-admin")
-    return go("/admin" if u["role"] == "admin" else "/results")
+    if u["role"] == "admin":
+        return go("/admin")
+    with db.ro() as c:
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
+    if a and a["source"] == "signup" and not a["paid_on"] and not a["told_paid_at"]:
+        return go("/start")
+    return go("/results")
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -389,6 +405,172 @@ def setup_admin(request: Request, code: str = Form(""), name: str = Form(""), em
         audit(c, u["id"], "setup_admin", ip(request))
         auth.record_success(c, u)
     return set_cookie(go("/admin", "Your admin account is ready."), u)
+
+
+# ---------------- online signup (from assuredmro.com) ----------------
+_form_timer = URLSafeTimedSerializer(auth.SECRET, salt="amro-signup-form")
+
+
+def signup_page(request, v=None, error=None, status_code=200):
+    v = v or {}
+    v.setdefault("plan", "ess")
+    v.setdefault("kind", "employer")
+    return page(request, "signup.html", v=v, error=error, status_code=status_code, t=_form_timer.dumps("signup"),
+                SIGNUP_KINDS=SIGNUP_KINDS, SIGNUP_PROGRAMS=SIGNUP_PROGRAMS, SIGNABLE_PLANS=SIGNABLE_PLANS)
+
+
+def form_age(t: str) -> float | None:
+    """Seconds since the signup form was opened, or None if the token is missing or forged."""
+    try:
+        _, ts = _form_timer.loads(t or "", max_age=86400, return_timestamp=True)
+    except BadSignature:
+        return None
+    return (datetime.now(timezone.utc) - ts).total_seconds()
+
+
+def lead_summary(a, person) -> str:
+    p = PLANS.get(a["plan"]) or PLANS["ess"]
+    return (f"Company: {a['name']}\nType: {SIGNUP_KINDS.get(a['kind'], a['kind'])}\n"
+            f"Contact: {person['name']}\nEmail: {person['email']}\nPhone: {a['contact_phone'] or '-'}\n"
+            f"State(s): {a['state'] or '-'}\nTests per month: {a['volume'] or '-'}\nPrograms: {a['programs'] or '-'}\n"
+            f"Plan picked: {p['name']} (${p['base']}/month)\n")
+
+
+@router.get("/signup", response_class=HTMLResponse)
+def signup_form(request: Request, plan: str = ""):
+    u, s = current(request)
+    if u:
+        return go("/")
+    return signup_page(request, {"plan": plan if plan in SIGNABLE_PLANS else "ess"})
+
+
+@router.post("/signup")
+async def signup(request: Request):
+    form = await request.form()
+    v = {k: (form.get(k) or "").strip() for k in ("company", "kind", "name", "email", "phone", "state",
+                                                   "volume", "programs", "plan")}
+    pw, confirm = form.get("password") or "", form.get("confirm") or ""
+    where = ip(request)
+    # bots fill in the hidden "website" box or submit within a couple of seconds
+    age = form_age(form.get("t"))
+    if form.get("website") or age is None or age < 3:
+        with db.tx() as c:
+            audit(c, None, "signup_blocked", where, why="bot check", email=v["email"][:120])
+        return signup_page(request, v, "Something went wrong. Please wait a few seconds and try again.", 400)
+    err = None
+    if not v["company"]:
+        err = "Please enter your company name."
+    elif v["kind"] not in SIGNUP_KINDS:
+        err = "Please pick what kind of company you are."
+    elif not v["name"] or not auth.valid_email(v["email"]):
+        err = "Please enter your name and a valid work email."
+    elif len(re.sub(r"\D", "", v["phone"])) < 10:
+        err = "Please enter a phone number we can reach you at."
+    elif v["plan"] not in SIGNABLE_PLANS:
+        err = "Please pick a plan."
+    elif not form.get("agree"):
+        err = "Please check the box to agree to be billed monthly."
+    else:
+        err = auth.password_problem(pw, confirm)
+    if err:
+        return signup_page(request, v, err, 400)
+    with db.tx() as c:
+        recent = c.execute("""SELECT COUNT(*) FROM audit WHERE action='signup' AND ip=?
+                              AND ts > strftime('%Y-%m-%dT%H:%M:%S', 'now', '-1 hour')""", (where,)).fetchone()[0]
+        if recent >= SIGNUPS_PER_IP_PER_HOUR:
+            return signup_page(request, v, "Too many signups from this connection. Please email info@assuredmro.com "
+                                           "and we'll set you up.", 429)
+        if c.execute("SELECT 1 FROM users WHERE email=?", (v["email"],)).fetchone():
+            return signup_page(request, v, "That email already has an account. Please sign in, or use “Forgot "
+                                           "password” on the sign-in page.", 409)
+        cur = c.execute("""INSERT INTO accounts(name, kind, plan, notes, created_at, source, contact_phone, state,
+                           volume, programs) VALUES(?,?,?,?,?, 'signup', ?,?,?,?)""",
+                        (v["company"][:160], "employer" if v["kind"] == "employer" else "tpa", v["plan"],
+                         "Signed up online" + ("" if v["kind"] != "lab" else " (lab or collection site)"),
+                         utcnow(), v["phone"][:40], v["state"][:80] or None, v["volume"][:40] or None,
+                         v["programs"] if v["programs"] in SIGNUP_PROGRAMS else None))
+        aid = cur.lastrowid
+        c.execute("""INSERT INTO users(account_id, role, name, email, pw_hash, created_at)
+                     VALUES(?, 'client', ?, ?, ?, ?)""", (aid, v["name"][:120], v["email"], auth.hash_pw(pw), utcnow()))
+        person = c.execute("SELECT * FROM users WHERE email=?", (v["email"],)).fetchone()
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+        audit(c, person["id"], "signup", where, account=aid, company=v["company"][:160], plan=v["plan"])
+        auth.record_success(c, person)
+    p = PLANS[v["plan"]]
+    cfg = mailer.config()
+    mailer.send_later(
+        mailer.leads(cfg), f"New Assured MRO signup: {v['company']} ({p['name']}, ${p['base']}/mo)",
+        "Someone just signed up for Assured MRO on the website.\n\n" + lead_summary(a, person) +
+        f"\nThey were sent to Square to pay ${p['base']}. You'll get a second email here if they click "
+        f"“I've paid”, and Square sends its own payment receipt.\n\n"
+        f"Open their account: {PUBLIC_URL}{BASE}/admin/accounts/{aid}\n\n"
+        "Hit Reply to answer them directly.", what="signup_lead", reply_to=v["email"])
+    mailer.send_later(
+        [v["email"]], "Welcome to Assured MRO",
+        f"Hi {v['name'].split(' ')[0]},\n\nThanks for signing up with Assured MRO. Your login is ready at "
+        f"{PUBLIC_URL}{BASE}/\n\nTo finish getting set up:\n"
+        f"1) Pay your first month (${p['base']}) if you haven't yet: {PAY_LINKS[v['plan']]}\n"
+        "   On the Square page, choose \"Subscription - Monthly\".\n"
+        "2) Sign the service agreement in the portal.\n"
+        "3) Tell your lab and collection sites to list Assured MRO (Robin Arora, MD) as your MRO.\n\n"
+        "Questions? Just reply to this email.\n\nAssured MRO\ninfo@assuredmro.com",
+        what="signup_welcome", reply_to=cfg["smtp_user"])
+    return set_cookie(go("/start"), person)
+
+
+@router.get("/start", response_class=HTMLResponse)
+def start(request: Request):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] == "admin":
+        return go("/admin")
+    with db.ro() as c:
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
+        signed = latest_agreement(c, u["account_id"])
+    plan = a["plan"] if a["plan"] in PAY_LINKS else "ess"
+    return page(request, "start.html", u, s, a=a, signed=signed, plan=PLANS[plan], pay_link=PAY_LINKS[plan])
+
+
+@router.post("/start/paid")
+def start_paid(request: Request, csrf: str = Form("")):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] != "client" or bad_csrf(request, s, csrf):
+        return go("/start", "Please try that again.", "err")
+    with db.tx() as c:
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
+        first = not a["told_paid_at"]
+        if first:
+            c.execute("UPDATE accounts SET told_paid_at=? WHERE id=?", (utcnow(), a["id"]))
+        audit(c, u["id"], "client_says_paid", ip(request), account=a["id"])
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
+    if first and not a["paid_on"]:
+        p = PLANS.get(a["plan"]) or PLANS["ess"]
+        mailer.send_later(
+            mailer.leads(mailer.config()), f"Payment made? {a['name']} says they paid ${p['base']}",
+            f"{u['name']} at {a['name']} clicked “I've paid” in the portal.\n\n" + lead_summary(a, u) +
+            "\nPlease check Square (Payments → Transactions, or Subscriptions) for the payment. Once you see it, "
+            f"mark it received on their account page:\n{PUBLIC_URL}{BASE}/admin/accounts/{a['id']}\n\n"
+            "Hit Reply to answer them directly.", what="client_says_paid", reply_to=u["email"])
+    return go("/start", "Thank you! We've let our team know. We'll confirm by email.")
+
+
+@router.post("/admin/accounts/{aid}/paid")
+def admin_mark_paid(request: Request, aid: int, csrf: str = Form(""), paid_on: str = Form(""), clear: str = Form("")):
+    u, s, r = need(request, "admin")
+    if r:
+        return r
+    if bad_csrf(request, s, csrf):
+        return go(f"/admin/accounts/{aid}", "Please try that again.", "err")
+    when = None if clear else iso_date(paid_on)
+    if not clear and not when:
+        return go(f"/admin/accounts/{aid}", "Please pick the date the payment came in.", "err")
+    with db.tx() as c:
+        c.execute("UPDATE accounts SET paid_on=? WHERE id=?", (when, aid))
+        audit(c, u["id"], "payment_marked", ip(request), account=aid, paid_on=when)
+    return go(f"/admin/accounts/{aid}", "Payment marked as received." if when else "Payment mark removed.")
 
 
 # ---------------- client side ----------------
@@ -558,7 +740,11 @@ def admin_home(request: Request):
                              ORDER BY r.verified_on""", tuple(CLEARINGHOUSE_RESULTS)).fetchall()
         recent = c.execute("""SELECT r.*, a.name AS account_name FROM results r JOIN accounts a ON a.id=r.account_id
                               ORDER BY r.posted_at DESC LIMIT 10""").fetchall()
-    return page(request, "admin/home.html", u, s, stats=stats, todo=todo, recent=recent,
+        signups = c.execute("""SELECT a.*, (SELECT name FROM users x WHERE x.account_id=a.id ORDER BY id LIMIT 1) AS person,
+                               (SELECT email FROM users x WHERE x.account_id=a.id ORDER BY id LIMIT 1) AS person_email
+                               FROM accounts a WHERE a.source='signup' AND a.paid_on IS NULL AND a.active=1
+                               ORDER BY a.created_at DESC""").fetchall()
+    return page(request, "admin/home.html", u, s, stats=stats, todo=todo, recent=recent, signups=signups,
                 mail_ready=mailer.ready())
 
 
@@ -954,7 +1140,7 @@ def admin_settings(request: Request):
 @router.post("/admin/settings")
 def admin_settings_save(request: Request, csrf: str = Form(""), smtp_host: str = Form(""), smtp_port: str = Form(""),
                         smtp_user: str = Form(""), smtp_pass: str = Form(""), staff_emails: str = Form(""),
-                        test: str = Form("")):
+                        lead_emails: str = Form(""), test: str = Form("")):
     u, s, r = need(request, "admin")
     if r:
         return r
@@ -965,6 +1151,7 @@ def admin_settings_save(request: Request, csrf: str = Form(""), smtp_host: str =
         db.set_setting(c, "smtp_port", smtp_port.strip() if smtp_port.strip().isdigit() else "465")
         db.set_setting(c, "smtp_user", smtp_user.strip())
         db.set_setting(c, "staff_emails", staff_emails.strip())
+        db.set_setting(c, "lead_emails", lead_emails.strip())
         if smtp_pass:
             db.set_setting(c, "smtp_pass", smtp_pass)
         audit(c, u["id"], "email_settings_saved", ip(request))

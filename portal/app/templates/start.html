@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block title %}Getting started{% endblock %}
+{% block content %}
+<h1>Welcome, {{ user.name.split(' ')[0] }}! Let's finish setting up {{ a.name }}.</h1>
+
+<div class="card step {% if a.paid_on or a.told_paid_at %}done{% endif %}">
+  <h2>Step 1: Pay your first month (${{ plan.base }})</h2>
+  {% if a.paid_on %}
+  <p style="margin:0"><b>✓ Payment received</b> on {{ nice_date(a.paid_on) }}. Thank you!</p>
+  {% else %}
+  <p>Your plan: <b>{{ plan.name }}, ${{ plan.base }}/month.</b> Payment is handled securely by Square (the receipt may show our parent company, HHG Health).</p>
+  <div class="flash ok" style="font-size:19px">On the Square page, choose <b>“Subscription – Monthly”</b>, not “One-time purchase”.</div>
+  <div class="row">
+    <a class="btn" href="{{ pay_link }}" target="_blank" rel="noopener" style="font-size:20px">Pay ${{ plan.base }} with Square</a>
+    <form method="post" action="{{ BASE }}/start/paid"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn ghost" type="submit">{{ "We got your note. Click again if needed" if a.told_paid_at else "I've paid" }}</button></form>
+  </div>
+  {% if a.told_paid_at %}<p class="muted" style="margin:14px 0 0">You told us you paid on {{ local(a.told_paid_at) }}. We'll confirm by email.</p>{% else %}<p class="muted" style="margin:14px 0 0">After you pay, come back here and click “I've paid” so we can start your service right away.</p>{% endif %}
+  {% endif %}
+</div>
+
+<div class="card step {% if signed %}done{% endif %}">
+  <h2>Step 2: Sign the service agreement</h2>
+  {% if signed %}
+  <p style="margin:0"><b>✓ Signed</b> on {{ local(signed.signed_at) }}. <a href="{{ BASE }}/agreement/{{ signed.id }}">View it</a></p>
+  {% else %}
+  <p>It takes a minute. You'll need it signed before results can show up here.</p>
+  <a class="btn" href="{{ BASE }}/agreement">Review and sign</a>
+  {% endif %}
+</div>
+
+<div class="card step">
+  <h2>Step 3: Tell your lab and collection sites</h2>
+  <p>Ask them to list <b>Assured MRO, Robin Arora, MD</b> as the Medical Review Officer on your Custody and Control Forms, and to send lab results to us. Reply to your welcome email with your lab's name and account number, and we'll take care of the rest.</p>
+  <p style="margin:0">When a result is verified, you'll get an email and it will show up under <a href="{{ BASE }}/results">Results</a>.</p>
+</div>
+{% endblock %}

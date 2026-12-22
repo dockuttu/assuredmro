@@ -112,6 +112,28 @@ def _connect():
     return c
 
 
+# columns added after launch (SQLite can't add them with CREATE TABLE IF NOT EXISTS)
+ADDED_COLUMNS = {
+    "accounts": [
+        ("source", "TEXT"),          # 'signup' when the client signed up on the website
+        ("paid_on", "TEXT"),         # date staff confirmed the first payment (YYYY-MM-DD)
+        ("told_paid_at", "TEXT"),    # when the client clicked "I've paid"
+        ("contact_phone", "TEXT"),
+        ("state", "TEXT"),
+        ("volume", "TEXT"),
+        ("programs", "TEXT"),
+    ],
+}
+
+
+def _add_columns(c):
+    for table, cols in ADDED_COLUMNS.items():
+        have = {r[1] for r in c.execute(f"PRAGMA table_info({table})")}
+        for name, kind in cols:
+            if name not in have:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+
+
 def init_db():
     os.makedirs(FILES_DIR, exist_ok=True)
     try:
@@ -122,6 +144,7 @@ def init_db():
     try:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        _add_columns(c)
         c.commit()
     finally:
         c.close()

@@ -7,6 +7,16 @@
   <div class="card"><div class="big">{{ stats.unseen }}</div><div class="muted">Results clients haven't opened</div></div>
   <div class="card"><div class="big">{{ stats.accounts }}</div><div class="muted">Active client accounts</div></div>
 </div>
+{% if signups %}
+<div class="card" style="border-left:6px solid var(--teal)">
+  <h2>New online signups waiting on payment ({{ signups|length }})</h2>
+  <p>Check Square for each payment, then open the client and mark it received.</p>
+  <div class="tablewrap"><table><thead><tr><th>Signed up</th><th>Company</th><th>Contact</th><th>Plan</th><th>Says paid</th></tr></thead><tbody>
+  {% for a in signups %}
+  <tr class="clickable" onclick="location.href='{{ BASE }}/admin/accounts/{{ a.id }}'"><td>{{ local(a.created_at) }}</td><td><a href="{{ BASE }}/admin/accounts/{{ a.id }}">{{ a.name }}</a></td><td>{{ a.person }}<br><span class="muted">{{ a.person_email }}{% if a.contact_phone %} · {{ a.contact_phone }}{% endif %}</span></td><td>{{ PLANS[a.plan].name }}</td><td>{{ local(a.told_paid_at) if a.told_paid_at else 'Not yet' }}</td></tr>
+  {% endfor %}</tbody></table></div>
+</div>
+{% endif %}
 <div class="card">
   <h2>FMCSA Clearinghouse to-do</h2>
   {% if todo %}

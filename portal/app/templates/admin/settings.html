@@ -11,6 +11,7 @@
     <div class="field"><label for="po">Port</label><input type="text" id="po" name="smtp_port" value="{{ cfg.smtp_port }}"></div>
   </div>
   <div class="field"><label for="s">Staff email(s) for notices</label><input type="text" id="s" name="staff_emails" value="{{ cfg.staff_emails }}"></div>
+  <div class="field"><label for="le">Send new signups and “I've paid” notices to</label><input type="text" id="le" name="lead_emails" value="{{ cfg.lead_emails }}"><div class="muted" style="font-size:16px">These go to the staff emails above too. Separate more than one with commas.</div></div>
   <div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" type="submit" name="test" value="1">Save and send me a test</button></div>
 </form>
 {% endblock %}
