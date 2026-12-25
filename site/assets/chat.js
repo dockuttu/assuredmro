@@ -13,7 +13,7 @@
   var css = '' +
     '#amro-chat-btn{position:fixed;right:20px;bottom:20px;z-index:9998;background:#0e7c74;color:#fff;border:0;border-radius:999px;padding:15px 22px;font:800 18px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(11,37,69,.3);cursor:pointer}' +
     '#amro-chat-btn:hover{background:#0b655f}' +
-    '#amro-chat{position:fixed;right:20px;bottom:86px;z-index:9999;width:min(400px,calc(100vw - 24px));height:min(640px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 16px 48px rgba(11,37,69,.35);display:none;flex-direction:column;overflow:hidden;font:600 17px/1.5 Inter,system-ui,sans-serif;color:#111827}' +
+    '#amro-chat{position:fixed;right:20px;bottom:86px;z-index:9999;width:min(420px,calc(100vw - 24px));height:min(680px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 16px 48px rgba(11,37,69,.35);display:none;flex-direction:column;overflow:hidden;font:600 17px/1.5 Inter,system-ui,sans-serif;color:#111827}' +
     '#amro-chat.open{display:flex}' +
     '#amro-chat header{background:#0b2545;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}' +
     '#amro-chat header b{font-size:18px;font-weight:800}#amro-chat header small{display:block;font-weight:600;color:#cfe9e5;font-size:14px}' +
@@ -31,9 +31,12 @@
     '#amro-form button,#amro-lead button{background:#0e7c74;color:#fff;border:0;border-radius:10px;padding:0 16px;font:800 17px Inter,system-ui,sans-serif;cursor:pointer}' +
     '#amro-links{display:flex;gap:14px;padding:8px 12px 12px;background:#fff;font-size:15px;flex-wrap:wrap}' +
     '#amro-links a{color:#0b5f59;font-weight:800;cursor:pointer;text-decoration:underline}' +
-    '#amro-lead{display:none;padding:12px;background:#fff;border-top:1px solid #dbe3ea;overflow-y:auto}' +
+    '#amro-lead{display:none;padding:12px;background:#fff;border-top:1px solid #dbe3ea;overflow-y:auto;flex:1}' +
     '#amro-lead input,#amro-lead textarea,#amro-lead select{width:100%;box-sizing:border-box;margin:0 0 8px;font:600 16px Inter,system-ui,sans-serif;color:#111827;padding:10px;border:2px solid #c9d3dc;border-radius:10px;background:#fff}' +
-    '#amro-lead button{padding:12px 16px;width:100%}';
+    '#amro-lead button{padding:12px 16px;width:100%}' +
+    '#amro-chat.lead-open #amro-log{flex:0 0 88px}' +
+    '#amro-chat.lead-open #amro-chips,#amro-chat.lead-open #amro-form,#amro-chat.lead-open #amro-links{display:none}' +
+    '@media (max-width:640px){#amro-chat{right:8px;bottom:78px;width:calc(100vw - 16px);height:min(78vh,640px)}#amro-chat-btn{right:12px;bottom:12px;padding:13px 16px;font-size:16px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var btn = document.createElement('button'); btn.id = 'amro-chat-btn'; btn.type = 'button'; btn.textContent = 'Questions? Chat with us';
@@ -65,22 +68,23 @@
       .replace(/718-213-2964/g, '<a href="tel:7182132964">718-213-2964</a>');
   }
   function add(role, text) { var d = document.createElement('div'); d.className = 'amro-m ' + (role === 'user' ? 'u' : 'b'); d.innerHTML = linkify(text); log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
-  function showLead(msg) { lead.style.display = 'block'; if (msg) add('assistant', msg); lead.querySelector('[name=name]').focus(); }
+  function showLead(msg) { box.classList.add('lead-open'); lead.style.display = 'block'; hideChips(); if (msg) add('assistant', msg); lead.querySelector('[name=name]').focus(); }
+  function goOffline(msg) { offline = true; showLead(msg || 'Our chat assistant is offline right now. Leave your details below and Dr. Arora will reply, usually the same business day.'); }
   function hideChips() { chips.style.display = 'none'; }
   function sendText(q) {
     if (!q || busy) return;
     add('user', q); history.push({ role: 'user', content: q }); hideChips();
-    if (offline) { showLead('Our chat assistant is offline right now. Leave your details below and Dr. Arora will reply, usually the same business day.'); return; }
+    if (offline) { goOffline(); return; }
     busy = true; var wait = add('assistant', '…');
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12) }) })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         wait.remove();
         if (d.ok) { add('assistant', d.reply); history.push({ role: 'assistant', content: d.reply }); }
-        else if (d.offline) { offline = true; showLead('Our chat assistant is offline right now. Leave your details below and Dr. Arora will reply, usually the same business day.'); }
+        else if (d.offline) goOffline();
         else add('assistant', d.error || 'Sorry, something went wrong. Please email info@assuredmro.com.');
       })
-      .catch(function () { wait.remove(); add('assistant', 'Sorry, I couldn\'t connect. Please email info@assuredmro.com.'); })
+      .catch(function () { wait.remove(); goOffline('Sorry, I couldn\'t connect. Leave your details below and Dr. Arora will reply, or email info@assuredmro.com.'); })
       .then(function () { busy = false; });
   }
 
@@ -115,7 +119,7 @@
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (d.ok) { lead.style.display = 'none'; lead.reset(); add('assistant', 'Thank you! Dr. Arora will be in touch soon. You can also sign up anytime at https://assuredmro.com/portal/signup or call 718-213-2964.'); }
+        if (d.ok) { lead.style.display = 'none'; box.classList.remove('lead-open'); lead.reset(); add('assistant', 'Thank you! Dr. Arora will be in touch soon. You can also sign up anytime at https://assuredmro.com/portal/signup or call 718-213-2964.'); }
         else add('assistant', d.error || 'Sorry, that didn\'t go through. Please email info@assuredmro.com.');
       })
       .catch(function () { add('assistant', 'Sorry, that didn\'t go through. Please email info@assuredmro.com.'); })
