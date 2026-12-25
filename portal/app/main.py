@@ -1291,6 +1291,8 @@ from starlette.concurrency import run_in_threadpool
 
 with open(os.path.join(HERE, "grok_public.md"), encoding="utf-8") as _f:
     GROK_PUBLIC_MD = _f.read()
+with open(os.path.join(HERE, "grok_bot.md"), encoding="utf-8") as _f:
+    GROK_BOT_MD = _f.read()
 XAI_URL = "https://api.x.ai/v1/chat/completions"
 DEFAULT_XAI_MODEL = "grok-4.7"
 CHATS_PER_IP_PER_HOUR = 40
@@ -1649,7 +1651,15 @@ def admin_mcp_key(request: Request, csrf: str = Form(""), revoke: str = Form("")
         db.set_setting(c, "mcp_key_hint", key[-4:])
         db.set_setting(c, "mcp_key_created", utcnow())
         audit(c, u["id"], "mcp_key_created", ip(request))
-    return page(request, "admin/mcp_key.html", u, s, key=key, url=f"{PUBLIC_URL}{BASE}/mcp")
+    url = f"{PUBLIC_URL}{BASE}/mcp"
+    first = (f"Please set yourself up for Assured MRO:\n"
+             f"1) Add a custom MCP server called \"Assured MRO\" at {url} with the header "
+             f"Authorization: Bearer {key}\n"
+             "2) Make sure you can read my Gmail (robinarora@gmail.com).\n"
+             "3) Create a daily automation at 7:30 AM Eastern that sends me the Assured MRO morning summary "
+             "described in your instructions.\n"
+             "4) Run the summary once now so I can see it, using recent_activity with days=7 for this first one.")
+    return page(request, "admin/mcp_key.html", u, s, key=key, url=url, bot_md=GROK_BOT_MD, first=first)
 
 
 

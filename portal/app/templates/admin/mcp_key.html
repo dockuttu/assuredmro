@@ -1,16 +1,25 @@
 {% extends "base.html" %}{% block title %}Grok connector key{% endblock %}
 {% block content %}
-<div class="card" style="max-width:820px">
-  <h1>Your Grok connector key</h1>
-  <div class="flash err">Copy this key now. For safety it won't be shown again. Anyone with it can read your Assured MRO client list.</div>
-  <p style="font-size:18px;font-weight:700">Connector address</p>
-  <p><code style="font-size:18px;word-break:break-all">{{ url }}</code></p>
-  <p style="font-size:18px;font-weight:700">Key</p>
-  <p><code id="k" style="font-size:18px;word-break:break-all">{{ key }}</code></p>
-  <p><button class="btn" type="button" onclick="navigator.clipboard.writeText(document.getElementById('k').textContent).then(()=>{this.textContent='Copied'})">Copy key</button></p>
-  <h2>Add it to Grok Bot</h2>
-  <p>In Grok Bot, tell your bot: <b>“Add a custom MCP server called Assured MRO at {{ url }} with the header Authorization: Bearer</b> <i>(paste the key)</i><b>”</b>.</p>
-  <p>On grok.com: Connectors → New Connector → Custom, enter the address above, and use the key as the Bearer token.</p>
+<div class="card" style="max-width:900px">
+  <h1>Set up your Assured MRO bot in Grok Bot</h1>
+  <div class="flash err">This page shows your connector key only once. Finish these steps before leaving the page. Anyone with the key can read your Assured MRO client list.</div>
+
+  <h2>Step 1: Make a new bot</h2>
+  <p>In Grok Bot, make a new bot and name it <b>Assured MRO</b>. Where it asks for the bot's instructions (or in its first message), paste this:</p>
+  <textarea id="t1" readonly rows="10" style="width:100%;font:600 16px/1.45 Inter,system-ui,sans-serif;color:#111827">{{ bot_md }}</textarea>
+  <p><button class="btn" type="button" onclick="cp('t1',this)">Copy bot instructions</button></p>
+
+  <h2>Step 2: Connect it to Assured MRO</h2>
+  <p>Then send the new bot this message. It already has your key in it.</p>
+  <textarea id="t2" readonly rows="7" style="width:100%;font:600 16px/1.45 Inter,system-ui,sans-serif;color:#111827">{{ first }}</textarea>
+  <p><button class="btn" type="button" onclick="cp('t2',this)">Copy setup message</button></p>
+
+  <details style="margin:10px 0 18px"><summary style="cursor:pointer;font-weight:800">Just the address and key (for grok.com or other apps)</summary>
+    <p>Address: <code style="font-size:17px;word-break:break-all">{{ url }}</code></p>
+    <p>Key (use as the Bearer token): <code id="k" style="font-size:17px;word-break:break-all">{{ key }}</code></p>
+    <p><button class="btn ghost sm" type="button" onclick="cp('k',this)">Copy key</button></p>
+  </details>
   <a class="btn ghost" href="{{ BASE }}/admin/settings#grok">Back to settings</a>
 </div>
+<script>function cp(id,b){var e=document.getElementById(id);navigator.clipboard.writeText(e.value!==undefined?e.value:e.textContent).then(function(){b.textContent='Copied';});}</script>
 {% endblock %}

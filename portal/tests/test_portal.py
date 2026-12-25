@@ -278,6 +278,7 @@ def test_grok_chat_and_connector():
         assert grok.post("/portal/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code == 401
         r = staff.post("/portal/admin/settings/mcp-key", data=dict(csrf=csrf_of(staff.get("/portal/admin/settings").text)))
         key = re.search(r'<code id="k"[^>]*>([^<]+)</code>', r.text).group(1)
+        assert f"Authorization: Bearer {key}" in r.text and "Assured MRO morning summary" in r.text
         h = {"Authorization": f"Bearer {key}"}
         assert grok.post("/portal/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                          headers={"Authorization": "Bearer wrong"}).status_code == 401
