@@ -130,7 +130,9 @@ CREATE TABLE IF NOT EXISTS chat_leads (
   message TEXT,
   transcript TEXT,
   created_at TEXT NOT NULL,
-  ip TEXT
+  ip TEXT,
+  org_type TEXT,
+  volume TEXT
 );
 CREATE TABLE IF NOT EXISTS client_labs (
   id INTEGER PRIMARY KEY,
@@ -167,6 +169,10 @@ ADDED_COLUMNS = {
         ("state", "TEXT"),
         ("volume", "TEXT"),
         ("programs", "TEXT"),
+    ],
+    "chat_leads": [
+        ("org_type", "TEXT"),
+        ("volume", "TEXT"),
     ],
 }
 
