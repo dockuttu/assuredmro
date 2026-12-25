@@ -7,9 +7,17 @@ Plain static HTML in `site/` served by nginx behind Traefik on the VPS (31.97.13
 - `site/index.html` — home
 - `site/pricing/index.html` — plans + cost estimator (Square checkout links, Jotform quote prefill)
 - `site/switch-mro/index.html` — how to switch MROs
+- `site/switch-mro/quest-diagnostics/index.html` — keep Quest and switch MROs
+- `site/switch-mro/labcorp/index.html` — keep Labcorp and switch MROs
+- `site/switch-mro/medtox/index.html` — keep MedTox and switch MROs
+- `site/switch-mro/crl/index.html` — keep CRL and switch MROs
 - `site/mro-pricing-explained/index.html` — published plan pricing
 - `site/fmcsa-clearinghouse-mro/index.html` — FMCSA Clearinghouse reporting
 - `site/non-dot-testing-guide/index.html` — non-DOT policy-based review
+- `site/west-virginia-mro-services/index.html` — West Virginia MRO services
+- `site/ohio-mro-services/index.html` — Ohio MRO services
+- `site/kentucky-mro-services/index.html` — Kentucky MRO services
+- `site/404.html` — custom not-found page
 - `site/welcome/index.html` — post-checkout page (Square redirects here)
 - `site/_conf/default.conf` — nginx config
 - Online signup: https://assuredmro.com/portal/signup

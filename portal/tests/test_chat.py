@@ -23,6 +23,13 @@ PAGES = {
     "mro-pricing-explained": "MRO pricing explained",
     "fmcsa-clearinghouse-mro": "FMCSA Clearinghouse MRO reporting",
     "non-dot-testing-guide": "Non-DOT drug testing and policy-based MRO review",
+    "west-virginia-mro-services": "West Virginia MRO services from our Huntington office",
+    "ohio-mro-services": "Ohio MRO services from our nearby Huntington, WV office",
+    "kentucky-mro-services": "Kentucky MRO services from our Tri-State Huntington, WV base",
+    "switch-mro/quest-diagnostics": "Keep your Quest Diagnostics account when you switch MROs",
+    "switch-mro/labcorp": "Keep your Labcorp account when you switch MROs",
+    "switch-mro/medtox": "Keep your MedTox account when you switch MROs",
+    "switch-mro/crl": "Keep your CRL account when you switch MROs",
 }
 
 
@@ -77,12 +84,21 @@ def test_seo_landing_pages_and_sitemap():
         assert 'application/ld+json' in html
         assert "FAQPage" in html and "MedicalBusiness" in html and '"Service"' in html
         assert f"https://assuredmro.com/{slug}/" in sitemap
-        assert f"/{slug}/" in home
+        if slug in {"switch-mro", "mro-pricing-explained", "fmcsa-clearinghouse-mro", "non-dot-testing-guide",
+                    "west-virginia-mro-services", "ohio-mro-services", "kentucky-mro-services"}:
+            assert f"/{slug}/" in home
         assert "donor name" not in html.lower() or "do not send donor" in html.lower() or "please do not send donor" in html.lower()
+        assert "2828 1st Ave, Suite 204" in html
+        assert "telephone" not in html.lower()
     assert "2026-12-25" in sitemap
     assert "/mro-pricing-explained/" in pricing
     switch = (SITE / "switch-mro" / "index.html").read_text(encoding="utf-8")
     assert "Robin Arora, MD" in switch and "no setup fee" in switch.lower()
+    for lab in ("quest-diagnostics", "labcorp", "medtox", "crl"):
+        assert f"/switch-mro/{lab}/" in switch
+        lab_html = (SITE / "switch-mro" / lab / "index.html").read_text(encoding="utf-8")
+        assert "/portal/labs" in lab_html and "/portal/signup" in lab_html
+        assert "/switch-mro/" in lab_html and "/mro-pricing-explained/" in lab_html
     price = (SITE / "mro-pricing-explained" / "index.html").read_text(encoding="utf-8")
     for token in ("$49", "$149", "$199", "$919", "$999", "$35", "$95", "$75", "$150", "$350"):
         assert token in price
@@ -92,6 +108,17 @@ def test_seo_landing_pages_and_sitemap():
     assert "written consent" in nondot.lower() and "fentanyl" in nondot.lower()
     nginx = (SITE / "_conf" / "default.conf").read_text(encoding="utf-8")
     assert "try_files $uri $uri/ =404;" in nginx
+    assert "gzip on;" in nginx
+    assert "absolute_redirect off;" in nginx
+    assert "error_page 404 /404.html;" in nginx
+    assert "https://assuredmro.com/" in nginx
+    not_found = (SITE / "404.html").read_text(encoding="utf-8")
+    assert 'content="noindex"' in not_found
+    for href in ("/", "/pricing/", "/switch-mro/", "/portal/signup"):
+        assert f'href="{href}"' in not_found
+    home = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "FAQPage" in home and "PostalAddress" in home
+    assert "49 CFR § 40.121(a)" in home
 
 
 def test_public_site_and_portal_have_no_removed_phone():
