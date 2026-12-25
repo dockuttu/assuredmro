@@ -1,22 +1,22 @@
 # -*- coding: utf-8 -*-
 """abim_badge.py - put Dr. Arora's ABIM board-certification badge in every page footer.
 
-Run near the end of build.sh, after the site has been generated:
+Run near the end of deploy, after the site files are in place:
 
-    python3 abim_badge.py bundle/site      # or: python3 abim_badge.py site
+    python3 abim_badge.py site
 
-The badge image is served from the WordPress media library on serenemedspas.com,
-the same place these sites already pull the Serene logo from, so no asset needs
-to live in this repo. Idempotent - pages that already carry the badge are
-skipped, so it is safe to run on every build.
+The badge image is hosted on assuredmro.com at /assets/abim-badge.png.
+Idempotent: pages that already carry the badge are skipped, and any leftover
+hotlink to another site is rewritten to the local asset.
 """
 import os
 import sys
 
 SITE = sys.argv[1] if len(sys.argv) > 1 else "site"
 
-IMG = ("https://serenemedspas.com/wp-content/uploads/2026/09/"
-       "57916afd-d9a0-4cb8-8618-dbcce3f41000.png")
+IMG = "/assets/abim-badge.png"
+OLD_IMG = ("https://serenemedspas.com/wp-content/uploads/2026/09/"
+           "57916afd-d9a0-4cb8-8618-dbcce3f41000.png")
 VERIFY = "https://badges.abim.org/5fd362be-e972-4798-ad03-bc41774dc4c6"
 MARKER = 'id="abim-cred"'
 
@@ -35,11 +35,15 @@ BLOCK = (
 
 
 def inject(doc):
+    changed = False
+    if OLD_IMG in doc:
+        doc = doc.replace(OLD_IMG, IMG)
+        changed = True
     if MARKER in doc:
-        return doc, False
+        return doc, changed
     i = doc.rfind("</footer>")
     if i == -1:
-        return doc, False
+        return doc, changed
     return doc[:i] + BLOCK + doc[i:], True
 
 

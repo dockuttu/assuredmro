@@ -19,11 +19,13 @@ a{color:var(--teal-2);font-weight:600}
 /* header */
 .site-head{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
 .site-head .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px}
-.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--navy);font-weight:800;font-size:22px;letter-spacing:-.01em}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--navy);font-weight:800;font-size:22px;letter-spacing:-.01em;white-space:nowrap}
 .logo svg{flex:none}
 .nav{display:flex;align-items:center;gap:22px}
 .nav a{color:var(--ink-2);text-decoration:none;font-weight:600;font-size:17px}
 .nav a:hover{color:var(--teal-2)}
+.head-phone{margin-left:auto;color:var(--navy);text-decoration:none;font-weight:800;font-size:17px;white-space:nowrap}
+.head-phone:hover{color:var(--teal-2)}
 .btn{display:inline-block;background:var(--teal);color:#fff !important;text-decoration:none;font-weight:700;
   font-size:18px;padding:14px 26px;border-radius:10px;border:2px solid var(--teal);cursor:pointer;transition:background .15s}
 .btn:hover{background:var(--teal-2);border-color:var(--teal-2)}
@@ -35,7 +37,9 @@ a{color:var(--teal-2);font-weight:600}
 @media (max-width:880px){
   .nav{display:none;position:absolute;top:72px;left:0;right:0;background:#fff;flex-direction:column;align-items:flex-start;padding:16px 20px;border-bottom:1px solid var(--line)}
   .nav.open{display:flex}
-  .menu-toggle{display:block}
+  .menu-toggle{display:block;margin-left:10px}
+  .head-phone{font-size:15px}
+  .logo{font-size:18px}
 }
 
 /* hero */
@@ -106,10 +110,23 @@ input[type=range]{width:100%;accent-color:var(--teal);height:28px}
 .result .per{font-size:18px;color:#cfe0f0;font-weight:600;margin-bottom:18px}
 .result table{width:100%;border-collapse:collapse;font-size:17px;margin:12px 0 20px}
 .result td{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.15);color:#e8eef6}
-.result td:last-child{text-align:right;font-weight:700;color:#fff}
+.result td:first-child{padding-right:12px}
+.result td:last-child{text-align:right;font-weight:700;color:#fff;white-space:nowrap;padding-left:12px}
 .result .plan-name{display:inline-block;background:#46c2b4;color:var(--navy);font-weight:800;font-size:15px;padding:4px 12px;border-radius:999px;margin-bottom:12px}
 .result .btn{width:100%;text-align:center;margin-top:8px}
 .result .fine{font-size:15px;color:#b9cadb;margin-top:14px;font-weight:500}
+
+/* C/TPA portal example */
+.example-note{display:inline-block;background:#e1f4ef;color:#064e47;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px}
+.portal-mock{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff;margin:18px 0 8px}
+.portal-mock .mock-scroll{overflow-x:auto}
+.portal-mock .mock-bar{background:var(--navy);color:#fff;padding:12px 16px;font-weight:800;font-size:16px}
+.portal-mock .mock-bar small{display:block;font-weight:600;color:#9fd9d2;font-size:14px}
+.portal-mock .mock-filter{padding:14px 16px;background:var(--bg-2);border-bottom:1px solid var(--line);font-size:16px;font-weight:600;color:var(--ink-2)}
+.portal-mock table{width:100%;min-width:560px;border-collapse:collapse;font-size:16px}
+.portal-mock th,.portal-mock td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.portal-mock th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);background:#f7f9fb}
+.portal-mock .ready{display:inline-block;background:#e1f4ef;color:#064e47;font-weight:800;font-size:14px;padding:3px 10px;border-radius:999px;white-space:nowrap}
 
 /* faq */
 details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:12px}
@@ -121,6 +138,8 @@ details p{margin:12px 0 0}
 .cta-band h2{color:#fff}
 .cta-band p{color:#eafaf7}
 .cta-band .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.cta-band .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.cta-band a{color:#fff}
 footer{background:#08182e;color:#c9d6e3;padding:48px 0 32px;font-size:16px}
 footer p{color:#c9d6e3}
 footer a{color:#fff}

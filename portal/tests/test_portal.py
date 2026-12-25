@@ -203,11 +203,15 @@ def test_online_signup():
             mailer.SENT_IN_TESTS.clear()
             r = visitor.post("/portal/signup", data=dict(good, t=t))
             assert r.status_code == 200 and "Pay $49 with Square" in r.text and "square.link/u/0xxyrz6W" in r.text
+            assert "Subscription – Monthly" in r.text and "One-time purchase" in r.text
             sent = {e["what"]: e for e in mailer.SENT_IN_TESTS}
             assert "robinarora@gmail.com" in sent["signup_lead"]["to"]
             assert sent["signup_lead"]["reply_to"] == "oneshia@test.com" and "Onyx Test LLC" in sent["signup_lead"]["subject"]
             assert "(404) 555-0100" in sent["signup_lead"]["body"]
             assert sent["signup_welcome"]["to"] == ["oneshia@test.com"]
+            assert "Subscription – Monthly" in sent["signup_welcome"]["body"]
+            assert "One-time purchase" in sent["signup_welcome"]["body"]
+            assert "/portal/labs" in sent["signup_welcome"]["body"]
             # the same email can't sign up twice
             r = TestClient(app).post("/portal/signup", data=dict(good, t=t))
             assert r.status_code == 409

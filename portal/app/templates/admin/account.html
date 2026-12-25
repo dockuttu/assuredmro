@@ -14,6 +14,16 @@
   {% endif %}
 </div>
 <div class="card">
+  <h2>Lab accounts</h2>
+  {% if labs %}
+  <div class="tablewrap"><table><thead><tr><th>Lab</th><th>Account number</th><th>Saved</th></tr></thead><tbody>
+  {% for lab in labs %}<tr><td>{{ lab.lab_name }}</td><td>{{ lab.account_number }}</td><td>{{ local(lab.created_at) }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <p class="muted" style="margin:0">This client hasn't saved a lab name and account number yet. They can add them under Lab setup in the portal.</p>
+  {% endif %}
+</div>
+<div class="card">
   <h2>Service agreement</h2>
   {% if agr %}
   <p style="margin:0">Signed by <b>{{ agr.signer_name }}</b>{% if agr.signer_title %}, {{ agr.signer_title }}{% endif %} on {{ local(agr.signed_at) if agr.method == 'portal' else nice_date(agr.signed_at[:10]) }}{% if agr.method != 'portal' %} (outside the portal){% endif %}. <a href="{{ BASE }}/agreement/{{ agr.id }}">View agreement</a></p>

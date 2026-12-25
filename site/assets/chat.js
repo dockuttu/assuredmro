@@ -30,7 +30,7 @@
   box.innerHTML = '<header><div><b>Assured MRO</b><small>Ask about MRO services, pricing or getting started</small></div><button type="button" aria-label="Close">×</button></header>' +
     '<div id="amro-log" aria-live="polite"></div>' +
     '<form id="amro-form"><input id="amro-in" maxlength="800" placeholder="Type your question…" autocomplete="off" aria-label="Your question"><button type="submit">Send</button></form>' +
-    '<div id="amro-links"><a id="amro-open-lead">Leave your details</a><a href="/portal/signup">Sign up online</a></div>' +
+    '<div id="amro-links"><a id="amro-open-lead">Leave your details</a><a href="/portal/signup">Sign up online</a><a href="tel:7182132964">Call 718-213-2964</a></div>' +
     '<form id="amro-lead"><p style="margin:0 0 8px;font-weight:800">Leave your details and Dr. Arora will get back to you.</p>' +
     '<input name="name" placeholder="Your name" required maxlength="120"><input name="company" placeholder="Company" maxlength="160">' +
     '<input name="email" type="email" placeholder="Email" required maxlength="200"><input name="phone" placeholder="Phone (optional)" maxlength="40">' +
