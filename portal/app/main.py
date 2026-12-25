@@ -100,6 +100,7 @@ async def guard(request: Request, call_next):
     resp.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
     resp.headers.setdefault("Cache-Control", "no-store")
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     return resp
 
 
@@ -511,10 +512,11 @@ async def signup(request: Request):
         f"Hi {v['name'].split(' ')[0]},\n\nThanks for signing up with Assured MRO. Your login is ready at "
         f"{PUBLIC_URL}{BASE}/\n\nTo finish getting set up:\n"
         f"1) Pay your first month (${p['base']}) if you haven't yet: {PAY_LINKS[v['plan']]}\n"
-        "   On the Square page, choose \"Subscription - Monthly\".\n"
+        "   On the Square page, choose \"Subscription – Monthly\", not \"One-time purchase\".\n"
         "2) Sign the service agreement in the portal.\n"
-        "3) Tell your lab and collection sites to list Assured MRO (Robin Arora, MD) as your MRO.\n\n"
-        "Questions? Just reply to this email.\n\nAssured MRO\ninfo@assuredmro.com",
+        "3) Tell your lab and collection sites to list Assured MRO (Robin Arora, MD) as your MRO.\n"
+        f"   Save your lab name and account number in the portal: {PUBLIC_URL}{BASE}/labs\n\n"
+        "Questions? Just reply to this email, or call 718-213-2964.\n\nAssured MRO\ninfo@assuredmro.com",
         what="signup_welcome", reply_to=cfg["smtp_user"])
     return set_cookie(go("/start"), person)
 
@@ -721,6 +723,89 @@ def my_account_save(request: Request, csrf: str = Form(""), current_pw: str = Fo
     return go("/account", "Saved.")
 
 
+LABS_PER_ACCOUNT = 20
+MRO_OF_RECORD = {
+    "name": "Assured MRO",
+    "physician": "Robin Arora, MD",
+    "email": "info@assuredmro.com",
+    "phone": "718-213-2964",
+    "address": "2828 1st Ave, Suite 204, Huntington, WV 25702",
+}
+
+
+def account_labs(c, account_id):
+    return c.execute("SELECT * FROM client_labs WHERE account_id=? ORDER BY lab_name COLLATE NOCASE, id",
+                     (account_id,)).fetchall()
+
+
+def labs_page(request, u, s, error=None, status_code=200, lab_name="", account_number=""):
+    with db.ro() as c:
+        labs = account_labs(c, u["account_id"])
+        a = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
+    return page(request, "labs.html", u, s, labs=labs, a=a, error=error, status_code=status_code,
+                lab_name=lab_name, account_number=account_number, mro=MRO_OF_RECORD)
+
+
+@router.get("/labs", response_class=HTMLResponse)
+def lab_setup(request: Request):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] == "admin":
+        return go("/admin/accounts")
+    return labs_page(request, u, s)
+
+
+@router.post("/labs")
+def lab_setup_save(request: Request, csrf: str = Form(""), lab_name: str = Form(""),
+                   account_number: str = Form("")):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] != "client":
+        return go("/admin/accounts")
+    if bad_csrf(request, s, csrf):
+        return go("/labs", "Please try that again.", "err")
+    lab_name, account_number = lab_name.strip(), account_number.strip()
+    if not lab_name or not account_number:
+        return labs_page(request, u, s, "Please enter both the lab name and the lab account number.", 400,
+                         lab_name, account_number)
+    if len(lab_name) > 120 or len(account_number) > 80:
+        return labs_page(request, u, s, "Please keep the lab name and account number shorter.", 400,
+                         lab_name[:120], account_number[:80])
+    with db.tx() as c:
+        n = c.execute("SELECT COUNT(*) FROM client_labs WHERE account_id=?", (u["account_id"],)).fetchone()[0]
+        if n >= LABS_PER_ACCOUNT:
+            return labs_page(request, u, s, "This account already has the maximum number of labs saved. "
+                             "Remove one, or email info@assuredmro.com.", 400, lab_name, account_number)
+        dup = c.execute("""SELECT 1 FROM client_labs WHERE account_id=? AND lab_name=? COLLATE NOCASE
+                           AND account_number=? COLLATE NOCASE""",
+                        (u["account_id"], lab_name, account_number)).fetchone()
+        if dup:
+            return go("/labs", "That lab and account number are already saved.")
+        cur = c.execute("""INSERT INTO client_labs(account_id, lab_name, account_number, created_at)
+                           VALUES(?,?,?,?)""", (u["account_id"], lab_name, account_number, utcnow()))
+        audit(c, u["id"], "lab_saved", ip(request), account=u["account_id"], lab=cur.lastrowid,
+              lab_name=lab_name)
+    return go("/labs", "Lab saved. We'll use this to set Assured MRO as your MRO of record.")
+
+
+@router.post("/labs/{lid}/delete")
+def lab_setup_delete(request: Request, lid: int, csrf: str = Form("")):
+    u, s, r = need(request)
+    if r:
+        return r
+    if u["role"] != "client" or bad_csrf(request, s, csrf):
+        return go("/labs", "Please try that again.", "err")
+    with db.tx() as c:
+        row = c.execute("SELECT * FROM client_labs WHERE id=? AND account_id=?", (lid, u["account_id"])).fetchone()
+        if not row:
+            return go("/labs", "That lab isn't on your account.", "err")
+        c.execute("DELETE FROM client_labs WHERE id=?", (lid,))
+        audit(c, u["id"], "lab_removed", ip(request), account=u["account_id"], lab=lid, lab_name=row["lab_name"])
+    return go("/labs", "Lab removed.")
+
+
 # ---------------- admin ----------------
 @router.get("/admin", response_class=HTMLResponse)
 def admin_home(request: Request):
@@ -794,7 +879,8 @@ def admin_account(request: Request, aid: int):
         recent = c.execute("SELECT * FROM results WHERE account_id=? ORDER BY verified_on DESC, id DESC LIMIT 15",
                            (aid,)).fetchall()
         agr = latest_agreement(c, aid)
-    return page(request, "admin/account.html", u, s, a=a, people=people, recent=recent, agr=agr,
+        labs = account_labs(c, aid)
+    return page(request, "admin/account.html", u, s, a=a, people=people, recent=recent, agr=agr, labs=labs,
                 today=date.today().isoformat())
 
 
@@ -1412,7 +1498,7 @@ MCP_TOOLS = [
      "payment status, agreement status and results counts. No donor information.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "get_client", "description": "Details for one client account by company name or id, including its "
-     "people, payment, agreement and monthly results counts (counts only).",
+     "people, payment, agreement, saved lab names and account numbers, and monthly results counts (counts only).",
      "inputSchema": {"type": "object", "properties": {"client": {"type": "string",
                      "description": "Company name (or part of it) or account id"}}, "required": ["client"]}},
     {"name": "recent_activity", "description": "What happened in the last N days: new signups, clients who said "
@@ -1449,6 +1535,8 @@ def _acct_row(c, a) -> dict:
         "results_this_month": c.execute("SELECT COUNT(*) FROM results WHERE account_id=? AND voided=0 AND "
                                         "substr(verified_on,1,7)=?", (a["id"], month)).fetchone()[0],
         "people": people,
+        "labs": [{"lab_name": x["lab_name"], "account_number": x["account_number"]}
+                 for x in account_labs(c, a["id"])],
     }
 
 

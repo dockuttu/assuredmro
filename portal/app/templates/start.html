@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block title %}Getting started{% endblock %}
 {% block content %}
 <h1>Welcome, {{ user.name.split(' ')[0] }}! Let's finish setting up {{ a.name }}.</h1>
+<p>You're signed up. Next, pay your first month, sign the agreement, and tell us which lab you use.</p>
 
 <div class="card step {% if a.paid_on or a.told_paid_at %}done{% endif %}">
   <h2>Step 1: Pay your first month (${{ plan.base }})</h2>
@@ -8,7 +9,7 @@
   <p style="margin:0"><b>✓ Payment received</b> on {{ nice_date(a.paid_on) }}. Thank you!</p>
   {% else %}
   <p>Your plan: <b>{{ plan.name }}, ${{ plan.base }}/month.</b> Payment is handled securely by Square (the receipt may show our parent company, HHG Health).</p>
-  <div class="flash ok" style="font-size:19px">On the Square page, choose <b>“Subscription – Monthly”</b>, not “One-time purchase”.</div>
+  <div class="flash ok" style="font-size:19px">On the Square page, choose <b>“Subscription – Monthly”</b>, not “One-time purchase”. Plans are billed monthly, so the one-time option will not start your subscription.</div>
   <div class="row">
     <a class="btn" href="{{ pay_link }}" target="_blank" rel="noopener" style="font-size:20px">Pay ${{ plan.base }} with Square</a>
     <form method="post" action="{{ BASE }}/start/paid"><input type="hidden" name="csrf" value="{{ csrf }}">
@@ -30,7 +31,7 @@
 
 <div class="card step">
   <h2>Step 3: Tell your lab and collection sites</h2>
-  <p>Ask them to list <b>Assured MRO, Robin Arora, MD</b> as the Medical Review Officer on your Custody and Control Forms, and to send lab results to us. Reply to your welcome email with your lab's name and account number, and we'll take care of the rest.</p>
+  <p>Ask them to list <b>Assured MRO, Robin Arora, MD</b> as the Medical Review Officer on your Custody and Control Forms, and to send lab results to us. Save your lab name and account number on the <a href="{{ BASE }}/labs">Lab setup</a> page, and we'll take care of the rest.</p>
   <p style="margin:0">When a result is verified, you'll get an email and it will show up under <a href="{{ BASE }}/results">Results</a>.</p>
 </div>
 {% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% block title %}Lab setup{% endblock %}
+{% block content %}
+<h1>Lab setup</h1>
+<p>Save the lab name and account number for {{ a.name }}. Then ask the lab and your collection sites to list Assured MRO as the MRO of record. You can add more than one lab.</p>
+
+<div class="card">
+  <h2>Assured MRO details for your lab</h2>
+  <p>Give the lab these details when you ask them to change the MRO of record:</p>
+  <dl class="facts">
+    <dt>MRO</dt><dd>{{ mro.physician }}, {{ mro.name }}</dd>
+    <dt>Email</dt><dd><a href="mailto:{{ mro.email }}">{{ mro.email }}</a></dd>
+    <dt>Phone</dt><dd><a href="tel:7182132964">{{ mro.phone }}</a></dd>
+    <dt>Address</dt><dd>{{ mro.address }}</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>Labs on this account</h2>
+  {% if labs %}
+  <div class="tablewrap"><table><thead><tr><th>Lab</th><th>Account number</th><th></th></tr></thead><tbody>
+  {% for lab in labs %}
+  <tr>
+    <td>{{ lab.lab_name }}</td>
+    <td>{{ lab.account_number }}</td>
+    <td>
+      <form method="post" action="{{ BASE }}/labs/{{ lab.id }}/delete">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn ghost sm" type="submit">Remove</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <p class="muted">No labs saved yet. Add the lab that reports your results.</p>
+  {% endif %}
+  <form method="post" action="{{ BASE }}/labs" style="margin-top:18px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid g2">
+      <div class="field"><label for="lab_name">Lab name</label><input type="text" id="lab_name" name="lab_name" value="{{ lab_name }}" maxlength="120" required placeholder="e.g. Quest Diagnostics"></div>
+      <div class="field"><label for="account_number">Lab account number</label><input type="text" id="account_number" name="account_number" value="{{ account_number }}" maxlength="80" required placeholder="The number on your lab invoices or portal"></div>
+    </div>
+    <button class="btn" type="submit">Save lab</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>How to list Assured MRO as MRO of record</h2>
+  <p>You usually do not need to change labs. Ask your current lab to send MRO results to Assured MRO, and update the MRO block on paper or electronic Custody and Control Forms (including FormFox).</p>
+
+  <h3>Quest Diagnostics</h3>
+  <ol>
+    <li>Call your Quest account representative or Quest client services and ask to change the MRO of record on this account.</li>
+    <li>Give them the Assured MRO details above, including Robin Arora, MD, {{ mro.email }}, {{ mro.phone }}, and {{ mro.address }}.</li>
+    <li>Ask Quest to send electronic results, and CCF images when available, to Assured MRO.</li>
+    <li>Update paper or electronic CCFs so the MRO block lists Assured MRO.</li>
+    <li>Save your Quest client or account number on this page.</li>
+  </ol>
+
+  <h3>LabCorp / MedTox</h3>
+  <ol>
+    <li>Contact your LabCorp or MedTox account representative, or LabCorp employer services, and ask to change the MRO of record.</li>
+    <li>Give them the Assured MRO details above.</li>
+    <li>Ask them to route MRO results to Assured MRO for this account number.</li>
+    <li>Update paper or electronic CCFs so the MRO block lists Assured MRO.</li>
+    <li>Save your LabCorp or MedTox account number on this page.</li>
+  </ol>
+
+  <h3>CRL (Clinical Reference Laboratory)</h3>
+  <ol>
+    <li>Contact your CRL account representative or CRL client services and ask to change the MRO of record.</li>
+    <li>Give them the Assured MRO details above.</li>
+    <li>Ask CRL to send MRO results to Assured MRO for this account.</li>
+    <li>Update paper or electronic CCFs so the MRO block lists Assured MRO.</li>
+    <li>Save your CRL account number on this page.</li>
+  </ol>
+
+  <p style="margin:0">Using another lab? Follow the same steps, then save that lab name and account number here. Questions: <a href="mailto:{{ mro.email }}">{{ mro.email }}</a> or <a href="tel:7182132964">{{ mro.phone }}</a>.</p>
+</div>
+{% endblock %}

@@ -132,6 +132,15 @@ CREATE TABLE IF NOT EXISTS chat_leads (
   created_at TEXT NOT NULL,
   ip TEXT
 );
+CREATE TABLE IF NOT EXISTS client_labs (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  lab_name TEXT NOT NULL,
+  account_number TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_client_labs_account ON client_labs(account_id);
 """
 
 
