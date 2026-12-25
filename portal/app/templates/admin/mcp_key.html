@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Grok connector key{% endblock %}
+{% block content %}
+<div class="card" style="max-width:820px">
+  <h1>Your Grok connector key</h1>
+  <div class="flash err">Copy this key now. For safety it won't be shown again. Anyone with it can read your Assured MRO client list.</div>
+  <p style="font-size:18px;font-weight:700">Connector address</p>
+  <p><code style="font-size:18px;word-break:break-all">{{ url }}</code></p>
+  <p style="font-size:18px;font-weight:700">Key</p>
+  <p><code id="k" style="font-size:18px;word-break:break-all">{{ key }}</code></p>
+  <p><button class="btn" type="button" onclick="navigator.clipboard.writeText(document.getElementById('k').textContent).then(()=>{this.textContent='Copied'})">Copy key</button></p>
+  <h2>Add it to Grok Bot</h2>
+  <p>In Grok Bot, tell your bot: <b>“Add a custom MCP server called Assured MRO at {{ url }} with the header Authorization: Bearer</b> <i>(paste the key)</i><b>”</b>.</p>
+  <p>On grok.com: Connectors → New Connector → Custom, enter the address above, and use the key as the Bearer token.</p>
+  <a class="btn ghost" href="{{ BASE }}/admin/settings#grok">Back to settings</a>
+</div>
+{% endblock %}

@@ -96,6 +96,17 @@ CREATE TABLE IF NOT EXISTS agreements (
   user_agent TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_agreements_account ON agreements(account_id);
+CREATE TABLE IF NOT EXISTS chat_leads (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  company TEXT,
+  email TEXT NOT NULL,
+  phone TEXT,
+  message TEXT,
+  transcript TEXT,
+  created_at TEXT NOT NULL,
+  ip TEXT
+);
 """
 
 
