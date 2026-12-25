@@ -34,6 +34,12 @@
   <h3 style="margin-top:0">Grok Bot connector</h3>
   <p>Lets your Grok Bot (or grok.com) read Assured MRO business data: clients, signups, payments, agreements, chat leads and monthly counts. It can't see donor names or results, and it can't change anything.</p>
   <p>Connector address: <b>{{ mcp_url }}</b></p>
+  <p>Grok Bot can connect with one click: tell your bot <b>“Add a custom MCP server called Assured MRO at {{ mcp_url }}”</b>, press Connect, and click Allow here. Or make a key below for apps that need one.</p>
+  {% if apps %}
+  <p style="margin-bottom:6px"><b>Connected apps</b></p>
+  <ul style="margin-top:0">{% for a in apps %}<li>{{ a.client_name or 'App' }}: connected {{ local(a.since) }}{% if a.used %}, last used {{ local(a.used) }}{% endif %}</li>{% endfor %}</ul>
+  <form method="post" action="{{ BASE }}/admin/settings/oauth-revoke" style="margin-bottom:14px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger sm" type="submit">Disconnect all apps</button></form>
+  {% endif %}
   {% if st.mcp_key_sha256 %}
   <p>A key is active (ending <b>{{ st.mcp_key_hint }}</b>, made {{ local(st.mcp_key_created) }}).</p>
   {% else %}<p>No key yet.</p>{% endif %}

@@ -88,7 +88,8 @@ def _startup():
 @app.middleware("http")
 async def guard(request: Request, call_next):
     # refuse form posts that come from another website
-    if request.method == "POST":
+    machine = request.url.path in (BASE + "/mcp", BASE + "/oauth/token", BASE + "/oauth/register")
+    if request.method == "POST" and not machine:
         origin = request.headers.get("origin")
         if origin and origin != "null" and urlparse(origin).netloc != request.headers.get("host"):
             return Response("Request blocked.", status_code=403)
@@ -1136,7 +1137,10 @@ def admin_settings(request: Request):
     cfg = mailer.config()
     with db.ro() as c:
         st = db.get_settings(c)
-    return page(request, "admin/settings.html", u, s, cfg=cfg, has_pass=bool(cfg["smtp_pass"]), st=st,
+        apps = c.execute("""SELECT MAX(client_name) AS client_name, MIN(created_at) AS since, MAX(last_used) AS used
+                            FROM oauth_tokens WHERE client_id IN (SELECT client_id FROM oauth_tokens WHERE kind='refresh'
+                            AND revoked=0 AND expires_at > ?) GROUP BY client_id""", (utcnow(),)).fetchall()
+    return page(request, "admin/settings.html", u, s, cfg=cfg, has_pass=bool(cfg["smtp_pass"]), st=st, apps=apps,
                 default_model="grok-4.7", mcp_url=f"{PUBLIC_URL}{BASE}/mcp")
 
 
@@ -1519,12 +1523,17 @@ def _mcp_tool(name: str, args: dict) -> str:
 
 
 def _mcp_authorized(request: Request) -> bool:
-    want = _settings().get("mcp_key_sha256")
     got = (request.headers.get("authorization") or "")
-    if not want or not got.lower().startswith("bearer "):
+    if not got.lower().startswith("bearer "):
+        return False
+    token = got[7:].strip()
+    if _oauth_token_ok(token):
+        return True
+    want = _settings().get("mcp_key_sha256")
+    if not want:
         return False
     import hmac as _hmac
-    return _hmac.compare_digest(want, auth.token_hash(got[7:].strip()))
+    return _hmac.compare_digest(want, auth.token_hash(token))
 
 
 def _rpc_result(mid, result):
@@ -1546,7 +1555,7 @@ async def mcp(request: Request):
         with db.tx() as c:
             audit(c, None, "mcp_denied", ip(request))
         return JSONResponse(_rpc_error(None, -32001, "Unauthorized. Use the connector key from Assured MRO portal settings."),
-                            status_code=401, headers={"WWW-Authenticate": 'Bearer realm="Assured MRO"'})
+                            status_code=401, headers={"WWW-Authenticate": f'Bearer realm="Assured MRO", resource_metadata="{PRM_URL}"'})
     try:
         body = await request.json()
     except Exception:
@@ -1660,6 +1669,245 @@ def admin_mcp_key(request: Request, csrf: str = Form(""), revoke: str = Form("")
              "described in your instructions.\n"
              "4) Run the summary once now so I can see it, using recent_activity with days=7 for this first one.")
     return page(request, "admin/mcp_key.html", u, s, key=key, url=url, bot_md=GROK_BOT_MD, first=first)
+
+
+
+# ---- one-click sign-in for the Grok connector (OAuth 2.1 with PKCE; dynamic registration or client metadata URL) ----
+from datetime import timedelta as _td
+from urllib.parse import urlencode as _urlencode
+
+ISSUER = f"{PUBLIC_URL}{BASE}"
+MCP_RESOURCE = f"{PUBLIC_URL}{BASE}/mcp"
+PRM_URL = f"{PUBLIC_URL}/.well-known/oauth-protected-resource{BASE}/mcp"
+ACCESS_SECONDS = 3600
+REFRESH_DAYS = 60
+
+
+def _later(seconds: int) -> str:
+    return (datetime.now(timezone.utc) + _td(seconds=seconds)).replace(microsecond=0).isoformat()
+
+
+def _expired(ts: str) -> bool:
+    return datetime.fromisoformat(ts) < datetime.now(timezone.utc)
+
+
+def _prm():
+    return {"resource": MCP_RESOURCE, "authorization_servers": [ISSUER], "bearer_methods_supported": ["header"],
+            "scopes_supported": ["mro.read"], "resource_name": "Assured MRO"}
+
+
+def _asm():
+    return {"issuer": ISSUER, "authorization_endpoint": f"{ISSUER}/oauth/authorize",
+            "token_endpoint": f"{ISSUER}/oauth/token", "registration_endpoint": f"{ISSUER}/oauth/register",
+            "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"],
+            "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"],
+            "scopes_supported": ["mro.read"], "client_id_metadata_document_supported": True}
+
+
+for _path in ("/.well-known/oauth-protected-resource", f"/.well-known/oauth-protected-resource{BASE}/mcp",
+              f"{BASE}/.well-known/oauth-protected-resource"):
+    app.add_api_route(_path, lambda: JSONResponse(_prm(), headers={"Access-Control-Allow-Origin": "*"}), methods=["GET"])
+for _path in (f"/.well-known/oauth-authorization-server{BASE}", "/.well-known/oauth-authorization-server",
+              f"{BASE}/.well-known/oauth-authorization-server", f"/.well-known/openid-configuration{BASE}",
+              f"{BASE}/.well-known/openid-configuration"):
+    app.add_api_route(_path, lambda: JSONResponse(_asm(), headers={"Access-Control-Allow-Origin": "*"}), methods=["GET"])
+
+
+def _ok_redirect(u: str) -> bool:
+    pu = urlparse(u)
+    return (pu.scheme == "https" and bool(pu.netloc)) or (pu.scheme == "http" and pu.hostname in ("localhost", "127.0.0.1")) \
+        or (pu.scheme not in ("http", "https", "javascript", "data", "file", "") and "." in pu.scheme)  # app schemes like com.example.app
+
+
+def _fetch_client_metadata(client_id: str) -> dict | None:
+    """Client ID metadata document (the client_id is an https URL that serves the client's details)."""
+    pu = urlparse(client_id)
+    if pu.scheme != "https" or not pu.netloc or pu.path in ("", "/"):
+        return None
+    try:
+        req = _urlreq.Request(client_id, headers={"Accept": "application/json", "User-Agent": "assuredmro-portal/1.0"})
+        with _urlreq.urlopen(req, timeout=10) as r:
+            doc = _json.loads(r.read(200_000).decode())
+    except Exception:
+        return None
+    if doc.get("client_id") != client_id or not isinstance(doc.get("redirect_uris"), list):
+        return None
+    return {"name": str(doc.get("client_name") or pu.netloc)[:120], "redirect_uris": [str(x) for x in doc["redirect_uris"]][:20]}
+
+
+def _client(client_id: str) -> dict | None:
+    with db.ro() as c:
+        row = c.execute("SELECT * FROM oauth_clients WHERE client_id=?", (client_id,)).fetchone()
+    if row:
+        return {"name": row["name"], "redirect_uris": _json.loads(row["redirect_uris"])}
+    if client_id.startswith("https://"):
+        meta = _fetch_client_metadata(client_id)
+        if meta:
+            with db.tx() as c:
+                c.execute("INSERT OR REPLACE INTO oauth_clients(client_id, name, redirect_uris, created_at) VALUES(?,?,?,?)",
+                          (client_id, meta["name"], _json.dumps(meta["redirect_uris"]), utcnow()))
+        return meta
+    return None
+
+
+@router.post("/oauth/register")
+async def oauth_register(request: Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid_client_metadata"}, status_code=400)
+    uris = [str(u) for u in (data.get("redirect_uris") or [])][:20]
+    if not uris or not all(_ok_redirect(u) for u in uris):
+        return JSONResponse({"error": "invalid_redirect_uri", "error_description": "Redirect URIs must be https."},
+                            status_code=400)
+    where = ip(request)
+    with db.tx() as c:
+        if _recent_count(c, "oauth_register", where) >= 20:
+            return JSONResponse({"error": "temporarily_unavailable"}, status_code=429)
+        cid = "amro_c_" + secrets.token_urlsafe(18)
+        name = str(data.get("client_name") or urlparse(uris[0]).netloc or "App")[:120]
+        c.execute("INSERT INTO oauth_clients(client_id, name, redirect_uris, created_at) VALUES(?,?,?,?)",
+                  (cid, name, _json.dumps(uris), utcnow()))
+        audit(c, None, "oauth_register", where, client=name)
+    return JSONResponse({"client_id": cid, "client_name": name, "redirect_uris": uris,
+                         "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+                         "token_endpoint_auth_method": "none", "client_id_issued_at": int(datetime.now().timestamp())},
+                        status_code=201)
+
+
+def _authz_error(redirect_uri: str, state: str, error: str):
+    sep = "&" if "?" in redirect_uri else "?"
+    q = {"error": error, "iss": ISSUER}
+    if state:
+        q["state"] = state
+    return RedirectResponse(redirect_uri + sep + _urlencode(q), status_code=303)
+
+
+@router.get("/oauth/authorize", response_class=HTMLResponse)
+def oauth_authorize(request: Request, client_id: str = "", redirect_uri: str = "", response_type: str = "",
+                    code_challenge: str = "", code_challenge_method: str = "", state: str = "", scope: str = "",
+                    resource: str = ""):
+    cl = _client(client_id) if client_id else None
+    if not cl or redirect_uri not in cl["redirect_uris"]:
+        return page(request, "message.html", title="Can't connect this app",
+                    body="This app didn't identify itself correctly to Assured MRO. Try connecting again from the app.",
+                    status_code=400)
+    if response_type != "code" or code_challenge_method != "S256" or len(code_challenge) < 43:
+        return _authz_error(redirect_uri, state, "invalid_request")
+    u, s, r = need(request, "admin")
+    if r:
+        return r
+    return page(request, "oauth_consent.html", u, s, client=cl, host=urlparse(redirect_uri).netloc or redirect_uri,
+                q={"client_id": client_id, "redirect_uri": redirect_uri, "code_challenge": code_challenge,
+                   "state": state})
+
+
+@router.post("/oauth/authorize")
+def oauth_authorize_post(request: Request, csrf: str = Form(""), client_id: str = Form(""), redirect_uri: str = Form(""),
+                         code_challenge: str = Form(""), state: str = Form(""), allow: str = Form("")):
+    u, s, r = need(request, "admin")
+    if r:
+        return r
+    cl = _client(client_id)
+    if not cl or redirect_uri not in cl["redirect_uris"]:
+        return go("/admin", "That connection request wasn't valid.", "err")
+    if bad_csrf(request, s, csrf):
+        return go("/admin", "Please try connecting again.", "err")
+    if not allow:
+        with db.tx() as c:
+            audit(c, u["id"], "oauth_denied", ip(request), client=cl["name"])
+        return _authz_error(redirect_uri, state, "access_denied")
+    code = secrets.token_urlsafe(32)
+    with db.tx() as c:
+        c.execute("INSERT INTO oauth_codes(code_hash, client_id, redirect_uri, challenge, user_id, expires_at) VALUES(?,?,?,?,?,?)",
+                  (auth.token_hash(code), client_id, redirect_uri, code_challenge, u["id"], _later(600)))
+        audit(c, u["id"], "oauth_allowed", ip(request), client=cl["name"])
+    sep = "&" if "?" in redirect_uri else "?"
+    q = {"code": code, "iss": ISSUER}
+    if state:
+        q["state"] = state
+    return RedirectResponse(redirect_uri + sep + _urlencode(q), status_code=303)
+
+
+def _issue_tokens(c, client_id: str, user_id: int) -> dict:
+    name = (c.execute("SELECT name FROM oauth_clients WHERE client_id=?", (client_id,)).fetchone() or {"name": None})["name"]
+    access, refresh = "amro_at_" + secrets.token_urlsafe(32), "amro_rt_" + secrets.token_urlsafe(32)
+    now = utcnow()
+    c.execute("INSERT INTO oauth_tokens(token_hash, kind, client_id, client_name, user_id, expires_at, created_at) VALUES(?,?,?,?,?,?,?)",
+              (auth.token_hash(access), "access", client_id, name, user_id, _later(ACCESS_SECONDS), now))
+    c.execute("INSERT INTO oauth_tokens(token_hash, kind, client_id, client_name, user_id, expires_at, created_at) VALUES(?,?,?,?,?,?,?)",
+              (auth.token_hash(refresh), "refresh", client_id, name, user_id, _later(REFRESH_DAYS * 86400), now))
+    return {"access_token": access, "token_type": "Bearer", "expires_in": ACCESS_SECONDS, "refresh_token": refresh,
+            "scope": "mro.read"}
+
+
+def _tok_error(err: str, desc: str = "", status: int = 400):
+    body = {"error": err}
+    if desc:
+        body["error_description"] = desc
+    return JSONResponse(body, status_code=status, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/oauth/token")
+async def oauth_token(request: Request):
+    form = await request.form()
+    gt = form.get("grant_type")
+    client_id = form.get("client_id") or ""
+    if not client_id and (request.headers.get("authorization") or "").lower().startswith("basic "):
+        import base64 as _b64
+        try:
+            client_id = _b64.b64decode(request.headers["authorization"][6:]).decode().split(":", 1)[0]
+        except Exception:
+            client_id = ""
+    with db.tx() as c:
+        if gt == "authorization_code":
+            row = c.execute("SELECT * FROM oauth_codes WHERE code_hash=?", (auth.token_hash(form.get("code") or ""),)).fetchone()
+            if row:
+                c.execute("DELETE FROM oauth_codes WHERE code_hash=?", (row["code_hash"],))
+            if not row or _expired(row["expires_at"]) or row["client_id"] != client_id \
+                    or row["redirect_uri"] != (form.get("redirect_uri") or ""):
+                return _tok_error("invalid_grant", "The code is invalid or expired.")
+            import base64 as _b64
+            verifier = form.get("code_verifier") or ""
+            calc = _b64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            if not verifier or not secrets.compare_digest(calc, row["challenge"]):
+                return _tok_error("invalid_grant", "PKCE check failed.")
+            out = _issue_tokens(c, client_id, row["user_id"])
+            audit(c, row["user_id"], "oauth_token_issued", ip(request), client=client_id[:80])
+        elif gt == "refresh_token":
+            row = c.execute("SELECT * FROM oauth_tokens WHERE token_hash=? AND kind='refresh'",
+                            (auth.token_hash(form.get("refresh_token") or ""),)).fetchone()
+            if not row or row["revoked"] or _expired(row["expires_at"]) or (client_id and row["client_id"] != client_id):
+                return _tok_error("invalid_grant", "The refresh token is invalid or expired.")
+            c.execute("UPDATE oauth_tokens SET revoked=1 WHERE token_hash=?", (row["token_hash"],))
+            out = _issue_tokens(c, row["client_id"], row["user_id"])
+        else:
+            return _tok_error("unsupported_grant_type")
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+def _oauth_token_ok(token: str) -> bool:
+    if not token.startswith("amro_at_"):
+        return False
+    with db.tx() as c:
+        row = c.execute("SELECT * FROM oauth_tokens WHERE token_hash=? AND kind='access'", (auth.token_hash(token),)).fetchone()
+        if not row or row["revoked"] or _expired(row["expires_at"]):
+            return False
+        c.execute("UPDATE oauth_tokens SET last_used=? WHERE token_hash=?", (utcnow(), row["token_hash"]))
+    return True
+
+
+@router.post("/admin/settings/oauth-revoke")
+def admin_oauth_revoke(request: Request, csrf: str = Form("")):
+    u, s, r = need(request, "admin")
+    if r:
+        return r
+    if bad_csrf(request, s, csrf):
+        return go("/admin/settings", "Please try that again.", "err")
+    with db.tx() as c:
+        c.execute("UPDATE oauth_tokens SET revoked=1 WHERE revoked=0")
+        audit(c, u["id"], "oauth_revoked_all", ip(request))
+    return go("/admin/settings", "Disconnected all apps. They'll need to sign in again.")
 
 
 

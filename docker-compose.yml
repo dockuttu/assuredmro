@@ -37,14 +37,14 @@ services:
       - root_default
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.amroportal.rule=Host(`assuredmro.com`) && PathPrefix(`/portal`)"
+      - "traefik.http.routers.amroportal.rule=Host(`assuredmro.com`) && (PathPrefix(`/portal`) || PathPrefix(`/.well-known/oauth-`) || PathPrefix(`/.well-known/openid-configuration`))"
       - "traefik.http.routers.amroportal.priority=1000"
       - "traefik.http.routers.amroportal.entrypoints=websecure"
       - "traefik.http.routers.amroportal.tls=true"
       - "traefik.http.routers.amroportal.tls.certresolver=mytlschallenge"
       - "traefik.http.services.amroportal.loadbalancer.server.port=8000"
       # plain http://assuredmro.com/portal -> https
-      - "traefik.http.routers.amroportal-http.rule=Host(`assuredmro.com`) && PathPrefix(`/portal`)"
+      - "traefik.http.routers.amroportal-http.rule=Host(`assuredmro.com`) && (PathPrefix(`/portal`) || PathPrefix(`/.well-known/oauth-`) || PathPrefix(`/.well-known/openid-configuration`))"
       - "traefik.http.routers.amroportal-http.priority=1000"
       - "traefik.http.routers.amroportal-http.entrypoints=web"
       - "traefik.http.routers.amroportal-http.middlewares=amro-https"

@@ -96,6 +96,31 @@ CREATE TABLE IF NOT EXISTS agreements (
   user_agent TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_agreements_account ON agreements(account_id);
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  client_id TEXT PRIMARY KEY,
+  name TEXT,
+  redirect_uris TEXT NOT NULL,          -- JSON list
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  code_hash TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  challenge TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  token_hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,                   -- access | refresh
+  client_id TEXT NOT NULL,
+  client_name TEXT,
+  user_id INTEGER NOT NULL,
+  expires_at TEXT NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_used TEXT
+);
 CREATE TABLE IF NOT EXISTS chat_leads (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,

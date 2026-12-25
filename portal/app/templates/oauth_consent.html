@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Connect an app{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Connect {{ client.name }}?</h1>
+  <p style="font-size:19px"><b>{{ client.name }}</b> ({{ host }}) wants to read your Assured MRO business data: clients, signups, payments, agreements, chat leads and monthly counts.</p>
+  <p>It <b>can't</b> see donor names or results, and it can't change anything. You can disconnect it anytime under Settings → Grok.</p>
+  <form method="post" action="{{ BASE }}/oauth/authorize" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for k, v in q.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <button class="btn" type="submit" name="allow" value="1">Allow</button>
+    <button class="btn ghost" type="submit">Don't allow</button>
+  </form>
+</div>
+{% endblock %}
