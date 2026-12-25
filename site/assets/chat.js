@@ -47,7 +47,7 @@
     '<div id="amro-log" aria-live="polite"></div>' +
     '<div id="amro-chips"></div>' +
     '<form id="amro-form"><input id="amro-in" maxlength="800" placeholder="Type your question…" autocomplete="off" aria-label="Your question"><button type="submit">Send</button></form>' +
-    '<div id="amro-links"><a id="amro-open-lead">Leave your details</a><a href="/portal/signup">Sign up online</a><a href="tel:7182132964">Call 718-213-2964</a></div>' +
+    '<div id="amro-links"><a id="amro-open-lead">Leave your details</a><a href="/portal/signup">Sign up online</a><a href="mailto:info@assuredmro.com">Email us</a></div>' +
     '<form id="amro-lead"><p style="margin:0 0 8px;font-weight:800">Leave your details and Dr. Arora will get back to you.</p>' +
     '<p style="margin:0 0 8px;font-size:14px;font-weight:700;color:#7a4b00">Do not include donor names or specific drug test results.</p>' +
     '<input name="name" placeholder="Your name" required maxlength="120"><input name="company" placeholder="Company" maxlength="160">' +
@@ -65,8 +65,7 @@
   function linkify(s) {
     return esc(s)
       .replace(/(https?:\/\/[^\s)]+|info@assuredmro\.com)/g, function (u) { return '<a href="' + (u.indexOf('@') > 0 ? 'mailto:' + u : u) + '" target="_blank" rel="noopener">' + u + '</a>'; })
-      .replace(/(^|[\s(])(\/portal\/signup)/g, '$1<a href="/portal/signup">/portal/signup</a>')
-      .replace(/718-213-2964/g, '<a href="tel:7182132964">718-213-2964</a>');
+      .replace(/(^|[\s(])(\/portal\/signup)/g, '$1<a href="/portal/signup">/portal/signup</a>');
   }
   function add(role, text) { var d = document.createElement('div'); d.className = 'amro-m ' + (role === 'user' ? 'u' : 'b'); d.innerHTML = linkify(text); log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function showLead(msg) { box.classList.add('lead-open'); lead.style.display = 'block'; hideChips(); if (msg) add('assistant', msg); lead.querySelector('[name=name]').focus(); }
@@ -92,7 +91,7 @@
   CHIPS.forEach(function (c) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = c.label;
     b.addEventListener('click', function () {
-      if (c.lead) { hideChips(); showLead('Leave your name, email, company and monthly volume, and Dr. Arora will follow up. You can also call 718-213-2964.'); return; }
+      if (c.lead) { hideChips(); showLead('Leave your name, email, company and monthly volume, and Dr. Arora will follow up. You can also email info@assuredmro.com.'); return; }
       sendText(c.text);
     });
     chips.appendChild(b);
@@ -121,7 +120,7 @@
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (d.ok) { lead.style.display = 'none'; box.classList.remove('lead-open'); lead.reset(); add('assistant', 'Thank you! Dr. Arora will be in touch soon. You can also sign up anytime at https://assuredmro.com/portal/signup or call 718-213-2964.'); }
+        if (d.ok) { lead.style.display = 'none'; box.classList.remove('lead-open'); lead.reset(); add('assistant', 'Thank you! Dr. Arora will be in touch soon. You can also sign up anytime at https://assuredmro.com/portal/signup or email info@assuredmro.com.'); }
         else add('assistant', d.error || 'Sorry, that didn\'t go through. Please email info@assuredmro.com.');
       })
       .catch(function () { add('assistant', 'Sorry, that didn\'t go through. Please email info@assuredmro.com.'); })

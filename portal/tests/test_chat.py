@@ -16,6 +16,8 @@ from app import mailer  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
+PORTAL = ROOT / "portal"
+REMOVED_PHONE = ("718" + "-213-" + "2964", "718" + "2132964")
 PAGES = {
     "switch-mro": "How to switch your MRO without disrupting drug testing",
     "mro-pricing-explained": "MRO pricing explained",
@@ -30,7 +32,7 @@ def test_chat_system_qualifies_and_guards_privacy():
     assert "how many drug test results" in text
     assert "never invent discounts" in text or "never invent" in text
     assert "/portal/signup" in CHAT_SYSTEM
-    assert "718-213-2964" in CHAT_SYSTEM
+    assert all(token not in CHAT_SYSTEM for token in REMOVED_PHONE)
     assert "donor names" in text and "drug test results" in text
     assert "$49" in CHAT_SYSTEM and "$149" in CHAT_SYSTEM and "$199" in CHAT_SYSTEM
     assert "$919" in CHAT_SYSTEM and "$999" in CHAT_SYSTEM
@@ -58,7 +60,8 @@ def test_chat_widget_has_chips_and_privacy_copy():
         assert chip in js
     assert "never enter donor names or specific drug test results" in js.lower()
     assert "org_type" in js and "volume" in js
-    assert "/portal/signup" in js and "718-213-2964" in js
+    assert "/portal/signup" in js and "mailto:info@assuredmro.com" in js
+    assert all(token not in js for token in REMOVED_PHONE)
 
 
 def test_seo_landing_pages_and_sitemap():
@@ -68,7 +71,8 @@ def test_seo_landing_pages_and_sitemap():
     for slug, heading in PAGES.items():
         html = (SITE / slug / "index.html").read_text(encoding="utf-8")
         assert heading.lower() in html.lower()
-        assert "718-213-2964" in html
+        assert all(token not in html for token in REMOVED_PHONE)
+        assert "mailto:info@assuredmro.com" in html
         assert "/portal/signup" in html
         assert 'application/ld+json' in html
         assert "FAQPage" in html and "MedicalBusiness" in html and '"Service"' in html
@@ -90,9 +94,22 @@ def test_seo_landing_pages_and_sitemap():
     assert "try_files $uri $uri/ =404;" in nginx
 
 
+def test_public_site_and_portal_have_no_removed_phone():
+    hits = []
+    for folder in (SITE, PORTAL):
+        for path in folder.rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in {".html", ".js", ".css", ".py", ".md", ".txt", ".xml"}:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            if any(token in text for token in REMOVED_PHONE):
+                hits.append(str(path.relative_to(ROOT)))
+    assert hits == []
+
+
 if __name__ == "__main__":
     test_chat_system_qualifies_and_guards_privacy()
     test_chat_lead_captures_org_and_volume()
     test_chat_widget_has_chips_and_privacy_copy()
     test_seo_landing_pages_and_sitemap()
+    test_public_site_and_portal_have_no_removed_phone()
     print("chat tests passed")

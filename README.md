@@ -13,7 +13,7 @@ Plain static HTML in `site/` served by nginx behind Traefik on the VPS (31.97.13
 - `site/welcome/index.html` — post-checkout page (Square redirects here)
 - `site/_conf/default.conf` — nginx config
 - Online signup: https://assuredmro.com/portal/signup
-- Phone: 718-213-2964
+- Email: info@assuredmro.com
 - Quote form: https://form.jotform.com/262617390750055
 
 ## Deploy

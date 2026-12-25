@@ -516,7 +516,7 @@ async def signup(request: Request):
         "2) Sign the service agreement in the portal.\n"
         "3) Tell your lab and collection sites to list Assured MRO (Robin Arora, MD) as your MRO.\n"
         f"   Save your lab name and account number in the portal: {PUBLIC_URL}{BASE}/labs\n\n"
-        "Questions? Just reply to this email, or call 718-213-2964.\n\nAssured MRO\ninfo@assuredmro.com",
+        "Questions? Just reply to this email.\n\nAssured MRO\ninfo@assuredmro.com",
         what="signup_welcome", reply_to=cfg["smtp_user"])
     return set_cookie(go("/start"), person)
 
@@ -728,7 +728,6 @@ MRO_OF_RECORD = {
     "name": "Assured MRO",
     "physician": "Robin Arora, MD",
     "email": "info@assuredmro.com",
-    "phone": "718-213-2964",
     "address": "2828 1st Ave, Suite 204, Huntington, WV 25702",
 }
 
@@ -1392,7 +1391,7 @@ CHAT_SYSTEM = (
     "Qualify visitors in two quick steps: first ask whether they are an Employer, C/TPA, or Lab / Collection Site "
     "and roughly how many drug test results they expect per month; then recommend the matching published plan using "
     "ONLY the prices in the facts below. Never invent discounts or custom quotes. After recommending a plan, offer "
-    "https://assuredmro.com/portal/signup and a call at 718-213-2964, and invite them to leave name, email, company "
+    "https://assuredmro.com/portal/signup and email at info@assuredmro.com, and invite them to leave name, email, company "
     "and monthly volume with the 'Leave your details' button if they want follow-up. "
     "Remind visitors never to enter donor names or specific drug test results in this chat. "
     "Answer visitors' questions using only the facts below. If something isn't covered, say Dr. Arora will answer it "
