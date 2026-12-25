@@ -3,7 +3,7 @@
   if (window.__amroChat) return; window.__amroChat = true;
   var API = '/portal/chat', LEAD = '/portal/chat/lead';
   var history = [], busy = false, offline = false;
-  var GREETING = "Hi! I can help you find the right Assured MRO plan in two quick steps.\n\nPlease never enter donor names or specific drug test results in this chat.\n\nFirst: are you an employer, a C/TPA, or a lab / collection site? And roughly how many drug test results do you expect per month?";
+  var GREETING = "Hi! I can help you find the right Assured MRO plan in two quick steps. Are you an employer, a C/TPA, or a lab / collection site? And roughly how many drug test results do you expect per month?";
   var CHIPS = [
     { label: "I'm a C/TPA", text: "I'm a C/TPA" },
     { label: "Employer MRO pricing", text: "Employer MRO pricing" },
@@ -13,7 +13,7 @@
   var css = '' +
     '#amro-chat-btn{position:fixed;right:20px;bottom:20px;z-index:9998;background:#0e7c74;color:#fff;border:0;border-radius:999px;padding:15px 22px;font:800 18px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(11,37,69,.3);cursor:pointer}' +
     '#amro-chat-btn:hover{background:#0b655f}' +
-    '#amro-chat{position:fixed;right:20px;bottom:86px;z-index:9999;width:min(420px,calc(100vw - 24px));height:min(680px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 16px 48px rgba(11,37,69,.35);display:none;flex-direction:column;overflow:hidden;font:600 17px/1.5 Inter,system-ui,sans-serif;color:#111827}' +
+    '#amro-chat{position:fixed;right:20px;bottom:20px;z-index:9999;width:min(420px,calc(100vw - 24px));height:min(620px,calc(100vh - 100px));background:#fff;border-radius:16px;box-shadow:0 16px 48px rgba(11,37,69,.35);display:none;flex-direction:column;overflow:hidden;font:600 17px/1.5 Inter,system-ui,sans-serif;color:#111827}' +
     '#amro-chat.open{display:flex}' +
     '#amro-chat header{background:#0b2545;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}' +
     '#amro-chat header b{font-size:18px;font-weight:800}#amro-chat header small{display:block;font-weight:600;color:#cfe9e5;font-size:14px}' +
@@ -31,12 +31,13 @@
     '#amro-form button,#amro-lead button{background:#0e7c74;color:#fff;border:0;border-radius:10px;padding:0 16px;font:800 17px Inter,system-ui,sans-serif;cursor:pointer}' +
     '#amro-links{display:flex;gap:14px;padding:8px 12px 12px;background:#fff;font-size:15px;flex-wrap:wrap}' +
     '#amro-links a{color:#0b5f59;font-weight:800;cursor:pointer;text-decoration:underline}' +
-    '#amro-lead{display:none;padding:12px;background:#fff;border-top:1px solid #dbe3ea;overflow-y:auto;flex:1}' +
-    '#amro-lead input,#amro-lead textarea,#amro-lead select{width:100%;box-sizing:border-box;margin:0 0 8px;font:600 16px Inter,system-ui,sans-serif;color:#111827;padding:10px;border:2px solid #c9d3dc;border-radius:10px;background:#fff}' +
-    '#amro-lead button{padding:12px 16px;width:100%}' +
-    '#amro-chat.lead-open #amro-log{flex:0 0 88px}' +
-    '#amro-chat.lead-open #amro-chips,#amro-chat.lead-open #amro-form,#amro-chat.lead-open #amro-links{display:none}' +
-    '@media (max-width:640px){#amro-chat{right:8px;bottom:78px;width:calc(100vw - 16px);height:min(78vh,640px)}#amro-chat-btn{right:12px;bottom:12px;padding:13px 16px;font-size:16px}}';
+    '#amro-lead{display:none;padding:10px 12px;background:#fff;border-top:1px solid #dbe3ea;overflow-y:auto;flex:1}' +
+    '#amro-lead input,#amro-lead textarea,#amro-lead select{width:100%;box-sizing:border-box;margin:0 0 6px;font:600 15px Inter,system-ui,sans-serif;color:#111827;padding:8px 10px;border:2px solid #c9d3dc;border-radius:10px;background:#fff}' +
+    '#amro-lead button{padding:11px 16px;width:100%}' +
+    '#amro-chat.lead-open #amro-log{flex:0 0 64px}' +
+    '#amro-chat.lead-open #amro-chips,#amro-chat.lead-open #amro-form,#amro-chat.lead-open #amro-links,#amro-chat.lead-open #amro-privacy{display:none}' +
+    '@media (max-width:640px){body{padding-bottom:76px}#amro-chat{right:8px;bottom:8px;width:calc(100vw - 16px);height:min(82vh,620px)}#amro-chat-btn{right:12px;bottom:12px;padding:13px 16px;font-size:16px}' +
+    '#amro-form input{min-width:0}#amro-form button{flex:none}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var btn = document.createElement('button'); btn.id = 'amro-chat-btn'; btn.type = 'button'; btn.textContent = 'Questions? Chat with us';
@@ -99,12 +100,13 @@
 
   var greeted = false;
   function open() {
-    box.classList.add('open');
+    box.classList.add('open'); btn.style.display = 'none';
     if (!greeted) { greeted = true; add('assistant', GREETING); history.push({ role: 'assistant', content: GREETING }); }
     input.focus();
   }
-  btn.addEventListener('click', function () { box.classList.contains('open') ? box.classList.remove('open') : open(); });
-  box.querySelector('header button').addEventListener('click', function () { box.classList.remove('open'); });
+  function close() { box.classList.remove('open'); btn.style.display = ''; }
+  btn.addEventListener('click', function () { box.classList.contains('open') ? close() : open(); });
+  box.querySelector('header button').addEventListener('click', close);
   box.querySelector('#amro-open-lead').addEventListener('click', function () { showLead(); });
 
   box.querySelector('#amro-form').addEventListener('submit', function (e) {
