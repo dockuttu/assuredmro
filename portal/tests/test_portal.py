@@ -277,6 +277,7 @@ def test_grok_chat_and_connector():
             m._xai_call = real
         assert r.json() == {"ok": True, "reply": "Employer Essentials is $49 a month."}
         assert seen["key"] == "xai-test" and "$49" in seen["system"] and seen["n"] == 3  # injected system message dropped
+        assert "C/TPA" in seen["system"] and "donor names" in seen["system"]
 
         # connector: refused without a key, works with the key, never exposes donor data
         assert grok.post("/portal/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code == 401

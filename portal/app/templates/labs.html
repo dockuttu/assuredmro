@@ -9,7 +9,6 @@
   <dl class="facts">
     <dt>MRO</dt><dd>{{ mro.physician }}, {{ mro.name }}</dd>
     <dt>Email</dt><dd><a href="mailto:{{ mro.email }}">{{ mro.email }}</a></dd>
-    <dt>Phone</dt><dd><a href="tel:7182132964">{{ mro.phone }}</a></dd>
     <dt>Address</dt><dd>{{ mro.address }}</dd>
   </dl>
 </div>
@@ -51,7 +50,7 @@
   <h3>Quest Diagnostics</h3>
   <ol>
     <li>Call your Quest account representative or Quest client services and ask to change the MRO of record on this account.</li>
-    <li>Give them the Assured MRO details above, including Robin Arora, MD, {{ mro.email }}, {{ mro.phone }}, and {{ mro.address }}.</li>
+    <li>Give them the Assured MRO details above, including Robin Arora, MD, {{ mro.email }}, and {{ mro.address }}.</li>
     <li>Ask Quest to send electronic results, and CCF images when available, to Assured MRO.</li>
     <li>Update paper or electronic CCFs so the MRO block lists Assured MRO.</li>
     <li>Save your Quest client or account number on this page.</li>
@@ -75,6 +74,6 @@
     <li>Save your CRL account number on this page.</li>
   </ol>
 
-  <p style="margin:0">Using another lab? Follow the same steps, then save that lab name and account number here. Questions: <a href="mailto:{{ mro.email }}">{{ mro.email }}</a> or <a href="tel:7182132964">{{ mro.phone }}</a>.</p>
+  <p style="margin:0">Using another lab? Follow the same steps, then save that lab name and account number here. Questions: <a href="mailto:{{ mro.email }}">{{ mro.email }}</a>.</p>
 </div>
 {% endblock %}

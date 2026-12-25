@@ -143,7 +143,7 @@ details p{margin:12px 0 0}
 footer{background:#08182e;color:#c9d6e3;padding:48px 0 32px;font-size:16px}
 footer p{color:#c9d6e3}
 footer a{color:#fff}
-footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}
+footer .cols{display:grid;grid-template-columns:1.6fr 1.3fr 1fr 1fr;gap:28px}
 @media (max-width:760px){footer .cols{grid-template-columns:1fr}}
 footer h4{color:#fff;margin:0 0 10px;font-size:17px}
 footer ul{list-style:none;padding:0;margin:0}

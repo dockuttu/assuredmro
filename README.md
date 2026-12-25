@@ -6,10 +6,14 @@ Plain static HTML in `site/` served by nginx behind Traefik on the VPS (31.97.13
 
 - `site/index.html` — home
 - `site/pricing/index.html` — plans + cost estimator (Square checkout links, Jotform quote prefill)
+- `site/switch-mro/index.html` — how to switch MROs
+- `site/mro-pricing-explained/index.html` — published plan pricing
+- `site/fmcsa-clearinghouse-mro/index.html` — FMCSA Clearinghouse reporting
+- `site/non-dot-testing-guide/index.html` — non-DOT policy-based review
 - `site/welcome/index.html` — post-checkout page (Square redirects here)
 - `site/_conf/default.conf` — nginx config
 - Online signup: https://assuredmro.com/portal/signup
-- Phone: 718-213-2964
+- Email: info@assuredmro.com
 - Quote form: https://form.jotform.com/262617390750055
 
 ## Deploy
@@ -28,4 +32,4 @@ A @ 31.97.135.220 · A www 31.97.135.220
 - Email alerts ("new result ready", password links) go out from info@assuredmro.com once the mailbox password is
   entered under Email settings. Emails never include donor names or results.
 - Lab setup: signed-in clients save lab names and account numbers at https://assuredmro.com/portal/labs
-- Tests: `cd portal && python3 tests/test_portal.py && python3 tests/test_oauth.py && python3 tests/test_labs.py`
+- Tests: `cd portal && python3 tests/test_portal.py && python3 tests/test_oauth.py && python3 tests/test_labs.py && python3 tests/test_chat.py`

@@ -77,7 +77,9 @@ def test_lab_setup_flow():
         assert page.status_code == 200 and "Lab setup" in page.text
         assert "Quest Diagnostics" in page.text and "LabCorp / MedTox" in page.text and "CRL" in page.text
         assert "Robin Arora, MD" in page.text and "2828 1st Ave, Suite 204, Huntington, WV 25702" in page.text
-        assert "718-213-2964" in page.text and "info@assuredmro.com" in page.text
+        assert "info@assuredmro.com" in page.text
+        removed_phone = ("718" + "-213-" + "2964", "718" + "2132964")
+        assert all(token not in page.text for token in removed_phone)
 
         r = client.post("/portal/labs", data=dict(lab_name="Quest Diagnostics", account_number="Q-1001"))
         assert "try that again" in r.text
