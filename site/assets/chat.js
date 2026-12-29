@@ -1,3 +1,21 @@
+/* Google Ads tag (public marketing pages only). Counts a lead when someone clicks through to the quote form.
+   Online signups are counted once, on the page shown right after signup. No form contents are sent to Google. */
+(function () {
+  if (window.__amroAds) return; window.__amroAds = true;
+  var ID = 'AW-17936612075', LEAD = ID + '/wqDWCP3DkPQbEOv16-hC';
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  window.gtag('js', new Date());
+  window.gtag('config', ID);
+  var s = document.createElement('script');
+  s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+  document.head.appendChild(s);
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href*="form.jotform.com/262617390750055"]') : null;
+    if (a) window.gtag('event', 'conversion', { send_to: LEAD });
+  }, true);
+})();
+
 /* Assured MRO website chat box. Answers come from Grok through /portal/chat; details left here are emailed to Dr. Arora. */
 (function () {
   if (window.__amroChat) return; window.__amroChat = true;

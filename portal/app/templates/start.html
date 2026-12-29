@@ -1,5 +1,16 @@
 {% extends "base.html" %}{% block title %}Getting started{% endblock %}
 {% block content %}
+{% if just_signed_up %}
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-17936612075"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'AW-17936612075', {page_title: 'Signed up', page_location: location.origin + '/portal/start'});
+  gtag('event', 'conversion', {send_to: 'AW-17936612075/wqDWCP3DkPQbEOv16-hC'});
+  history.replaceState(null, '', location.pathname);
+</script>
+{% endif %}
 <h1>Welcome, {{ user.name.split(' ')[0] }}! Let's finish setting up {{ a.name }}.</h1>
 <p>You're signed up. Next, pay your first month, sign the agreement, and tell us which lab you use.</p>
 
