@@ -186,7 +186,7 @@ def test_online_signup():
     with TestClient(app) as visitor, TestClient(app) as staff:
         good = dict(company="Onyx Test LLC", kind="tpa", name="Oneshia Test", email="oneshia@test.com",
                     phone="(404) 555-0100", state="Oklahoma", volume="100", programs="Both DOT and non-DOT",
-                    plan="ess", password="longpassword9", confirm="longpassword9", agree="1")
+                    mro_choice="Not sure", plan="ess", password="longpassword9", confirm="longpassword9", agree="1")
         r = visitor.get("/portal/signup?plan=plus")
         assert r.status_code == 200 and 'value="plus" checked' in r.text
         t = re.search(r'name="t" value="([^"]+)"', r.text).group(1)
@@ -208,6 +208,7 @@ def test_online_signup():
             assert "robinarora@gmail.com" in sent["signup_lead"]["to"]
             assert sent["signup_lead"]["reply_to"] == "oneshia@test.com" and "Onyx Test LLC" in sent["signup_lead"]["subject"]
             assert "(404) 555-0100" in sent["signup_lead"]["body"]
+            assert "choose their own MRO: Not sure" in sent["signup_lead"]["body"]
             assert sent["signup_welcome"]["to"] == ["oneshia@test.com"]
             assert "Subscription – Monthly" in sent["signup_welcome"]["body"]
             assert "One-time purchase" in sent["signup_welcome"]["body"]
