@@ -88,7 +88,7 @@ def _startup():
 @app.middleware("http")
 async def guard(request: Request, call_next):
     # refuse form posts that come from another website
-    machine = request.url.path in (BASE + "/mcp", BASE + "/oauth/token", BASE + "/oauth/register")
+    machine = request.url.path in (BASE + "/mcp", BASE + "/oauth/token", BASE + "/oauth/register", BASE + "/hooks/spruce")
     if request.method == "POST" and not machine:
         origin = request.headers.get("origin")
         if origin and origin != "null" and urlparse(origin).netloc != request.headers.get("host"):
@@ -2008,6 +2008,124 @@ def admin_oauth_revoke(request: Request, csrf: str = Form("")):
         c.execute("UPDATE oauth_tokens SET revoked=1 WHERE revoked=0")
         audit(c, u["id"], "oauth_revoked_all", ip(request))
     return go("/admin/settings", "Disconnected all apps. They'll need to sign in again.")
+
+
+
+# ---- Spruce: email alert when a fax arrives (webhook). The alert never contains the fax itself. ----
+SPRUCE_API = "https://api.sprucehealth.com/v1/webhooks/endpoints"
+
+
+def _find_key(obj, want: str):
+    """First string value whose key contains `want`, anywhere in a JSON object."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if want in k.lower() and isinstance(v, str) and v:
+                return v
+        for v in obj.values():
+            r = _find_key(v, want)
+            if r:
+                return r
+    elif isinstance(obj, list):
+        for v in obj:
+            r = _find_key(v, want)
+            if r:
+                return r
+    return None
+
+
+def _spruce_create_endpoint(token: str, url: str) -> dict:
+    body = _json.dumps({"name": "Assured MRO fax alerts", "url": url}).encode()
+    req = _urlreq.Request(SPRUCE_API, data=body, method="POST", headers={
+        "Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json",
+        "User-Agent": "assuredmro-portal/1.0"})
+    with _urlreq.urlopen(req, timeout=20) as r:
+        return _json.loads(r.read().decode())
+
+
+def _looks_like_fax(item: dict) -> bool:
+    conv = item.get("conversation") or {}
+    kinds = " ".join(str(x) for x in (item.get("type"), item.get("itemType"), item.get("channel"),
+                                      conv.get("type"), conv.get("channel")) if x).lower()
+    if "fax" in kinds:
+        return True
+    return any("fax" in str(k).lower() for k in list(item.keys()) + list(conv.keys()))
+
+
+@router.post("/hooks/spruce")
+async def spruce_hook(request: Request):
+    raw = await request.body()
+    secret = _settings().get("spruce_hook_secret")
+    sig = request.headers.get("x-spruce-signature") or ""
+    if not secret:
+        return JSONResponse({"error": "not configured"}, status_code=404)
+    import base64 as _b64, hmac as _hmac
+    want = _hmac.new(secret.encode(), raw, hashlib.sha256).digest()
+    try:
+        got = _b64.b64decode(sig)
+    except Exception:
+        got = b""
+    if not _hmac.compare_digest(want, got):
+        return JSONResponse({"error": "bad signature"}, status_code=401)
+    try:
+        ev = _json.loads(raw.decode())
+    except Exception:
+        return JSONResponse({"error": "bad json"}, status_code=400)
+    item = ((ev.get("data") or {}).get("object") or {}) if isinstance(ev, dict) else {}
+    conv = item.get("conversation") or {}
+    is_fax = ev.get("type") == "conversationItem.created" and _looks_like_fax(item)
+    inbound = str(item.get("direction") or "").lower() != "outbound"
+    with db.tx() as c:
+        # shape only (key names and types), never the content, so alerts can be tuned later
+        audit(c, None, "spruce_event", None, type=str(ev.get("type"))[:60], conv_type=str(conv.get("type"))[:40],
+              direction=str(item.get("direction"))[:20], fax=is_fax, keys=",".join(sorted(map(str, item.keys())))[:300])
+    if is_fax and inbound:
+        sender = str((item.get("author") or {}).get("displayName") or conv.get("title") or "unknown sender")[:80]
+        pages = item.get("pages")
+        n = len(pages) if isinstance(pages, list) else (pages if isinstance(pages, int) else None)
+        cfg = mailer.config()
+        to = mailer._split(_settings().get("fax_alert_emails") or "") or mailer.leads(cfg)
+        mailer.send_later(to, f"New fax in Spruce from {sender}",
+                          f"A fax just arrived in your Spruce inbox.\n\nFrom: {sender}\n" +
+                          (f"Pages: {n}\n" if n else "") + f"Received: {local(utcnow())}\n\n"
+                          "Open Spruce to read it: https://app.sprucehealth.com/\n\n"
+                          "This alert never includes the fax itself.", what="fax_alert")
+    return {"ok": True}
+
+
+@router.post("/admin/settings/spruce")
+async def admin_settings_spruce(request: Request, csrf: str = Form(""), spruce_token: str = Form(""),
+                                fax_alert_emails: str = Form(""), off: str = Form("")):
+    u, s, r = need(request, "admin")
+    if r:
+        return r
+    if bad_csrf(request, s, csrf):
+        return go("/admin/settings", "Please try that again.", "err")
+    if off:
+        with db.tx() as c:
+            c.execute("DELETE FROM settings WHERE key IN ('spruce_hook_secret','spruce_hook_on')")
+            audit(c, u["id"], "spruce_alerts_off", ip(request))
+        return go("/admin/settings", "Fax alerts turned off here. To stop Spruce sending, also delete the "
+                                     "\"Assured MRO fax alerts\" webhook or the API token in Spruce.")
+    with db.tx() as c:
+        db.set_setting(c, "fax_alert_emails", fax_alert_emails.strip())
+    if not spruce_token.strip():
+        return go("/admin/settings", "Saved.")
+    try:
+        resp = await run_in_threadpool(_spruce_create_endpoint, spruce_token.strip(), f"{PUBLIC_URL}{BASE}/hooks/spruce")
+    except _urlerr.HTTPError as e:
+        return go("/admin/settings", f"Spruce refused the token ({e.code}). Check that it was copied in full.", "err")
+    except Exception as e:
+        return go("/admin/settings", f"Couldn't reach Spruce: {str(e)[:150]}", "err")
+    secret = _find_key(resp, "secret")
+    if not secret:
+        return go("/admin/settings", "Spruce created the alert link but didn't return its signing secret. "
+                                     "Delete the webhook in Spruce and try again.", "err")
+    with db.tx() as c:
+        db.set_setting(c, "spruce_hook_secret", secret)
+        db.set_setting(c, "spruce_hook_on", utcnow())
+        audit(c, u["id"], "spruce_alerts_on", ip(request))
+    # the token itself is not stored: it was only needed to register the alert link
+    return go("/admin/settings", "Fax alerts are on. You'll get an email when a fax arrives in Spruce.")
 
 
 

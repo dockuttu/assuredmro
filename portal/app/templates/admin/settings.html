@@ -48,4 +48,16 @@
     {% if st.mcp_key_sha256 %}<button class="btn danger" type="submit" name="revoke" value="1">Turn off connector</button>{% endif %}
   </form>
 </div>
+
+<h2 id="spruce" style="margin-top:34px">Spruce fax alerts</h2>
+<form class="card" method="post" action="{{ BASE }}/admin/settings/spruce" style="max-width:760px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p>Get an email when a fax arrives in Spruce. The email says who it's from and when, never the fax itself.</p>
+  {% if st.spruce_hook_on %}<p><b>Fax alerts are on</b> (since {{ local(st.spruce_hook_on) }}).</p>{% else %}<p><b>Fax alerts are off.</b></p>{% endif %}
+  <div class="field"><label for="fa">Send fax alerts to</label><input type="text" id="fa" name="fax_alert_emails" value="{{ st.fax_alert_emails or '' }}" placeholder="Leave blank to use your lead emails"></div>
+  {% if not st.spruce_hook_on %}
+  <div class="field"><label for="spt">Spruce API token (used once to switch alerts on, then thrown away)</label><input type="password" id="spt" name="spruce_token" autocomplete="off"><div class="muted" style="font-size:16px">In Spruce: Settings → Integrations & API → Create Token.</div></div>
+  {% endif %}
+  <div class="row"><button class="btn" type="submit">{{ 'Save' if st.spruce_hook_on else 'Turn on fax alerts' }}</button>{% if st.spruce_hook_on %}<button class="btn ghost" type="submit" name="off" value="1">Turn off</button>{% endif %}</div>
+</form>
 {% endblock %}
