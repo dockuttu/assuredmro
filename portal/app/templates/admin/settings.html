@@ -56,7 +56,8 @@
   {% if st.spruce_hook_on %}<p><b>Fax alerts are on</b> (since {{ local(st.spruce_hook_on) }}).</p>{% else %}<p><b>Fax alerts are off.</b></p>{% endif %}
   <div class="field"><label for="fa">Send fax alerts to</label><input type="text" id="fa" name="fax_alert_emails" value="{{ st.fax_alert_emails or '' }}" placeholder="Leave blank to use your lead emails"></div>
   {% if not st.spruce_hook_on %}
-  <div class="field"><label for="spt">Spruce API token (used once to switch alerts on, then thrown away)</label><input type="password" id="spt" name="spruce_token" autocomplete="off"><div class="muted" style="font-size:16px">In Spruce: Settings → Integrations & API → Create Token.</div></div>
+  <div class="field"><label for="spt">Spruce API token (used once to switch alerts on, then thrown away)</label><input type="password" id="spt" name="spruce_token" autocomplete="off"><div class="muted" style="font-size:16px">In Spruce: Settings → Integrations & API. In the token's row click <b>Reveal live secret</b>, then click the box to copy it. Do not use the copy icon at the end of the row; that copies the Access ID.</div></div>
+  <div class="field"><label for="spa">Spruce Access ID (optional, starts with aid_)</label><input type="text" id="spa" name="spruce_access_id" autocomplete="off"><div class="muted" style="font-size:16px">Same row in Spruce, the "Access ID" column. Only needed if Spruce refuses the secret on its own.</div></div>
   {% endif %}
   <div class="row"><button class="btn" type="submit">{{ 'Save' if st.spruce_hook_on else 'Turn on fax alerts' }}</button>{% if st.spruce_hook_on %}<button class="btn ghost" type="submit" name="off" value="1">Turn off</button>{% endif %}</div>
 </form>
