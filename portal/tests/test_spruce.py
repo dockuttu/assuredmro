@@ -26,7 +26,7 @@ def test_spruce():
         seen = {}
         def fake(token, url):
             seen.update(token=token, url=url)
-            return {"id": "we_1", "signingSecret": "s3cr3t"}
+            return {"endpoint": {"id": "we_1", "signingSecrets": [{"id": "ss_1", "value": "s3cr3t"}]}}
         real = m._spruce_create_endpoint
         m._spruce_create_endpoint = fake
         try:

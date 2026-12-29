@@ -2092,6 +2092,17 @@ async def spruce_hook(request: Request):
     return {"ok": True}
 
 
+def _spruce_secret(resp):
+    """Signing secret from Spruce's reply: {"endpoint": {"signingSecrets": [{"id", "value"}]}}."""
+    try:
+        for item in (resp.get("endpoint") or resp).get("signingSecrets") or []:
+            if isinstance(item, dict) and isinstance(item.get("value"), str) and item["value"]:
+                return item["value"]
+    except AttributeError:
+        pass
+    return _find_key(resp, "secret")
+
+
 @router.post("/admin/settings/spruce")
 async def admin_settings_spruce(request: Request, csrf: str = Form(""), spruce_token: str = Form(""),
                                 fax_alert_emails: str = Form(""), off: str = Form("")):
@@ -2113,10 +2124,17 @@ async def admin_settings_spruce(request: Request, csrf: str = Form(""), spruce_t
     try:
         resp = await run_in_threadpool(_spruce_create_endpoint, spruce_token.strip(), f"{PUBLIC_URL}{BASE}/hooks/spruce")
     except _urlerr.HTTPError as e:
-        return go("/admin/settings", f"Spruce refused the token ({e.code}). Check that it was copied in full.", "err")
+        detail = ""
+        try:
+            detail = re.sub(r"\s+", " ", e.read().decode(errors="replace"))[:220]
+        except Exception:
+            pass
+        with db.tx() as c:
+            audit(c, u["id"], "spruce_setup_failed", ip(request), status=e.code, detail=detail)
+        return go("/admin/settings", f"Spruce said no ({e.code}). Spruce's reply: {detail or 'none'}", "err")
     except Exception as e:
         return go("/admin/settings", f"Couldn't reach Spruce: {str(e)[:150]}", "err")
-    secret = _find_key(resp, "secret")
+    secret = _spruce_secret(resp)
     if not secret:
         return go("/admin/settings", "Spruce created the alert link but didn't return its signing secret. "
                                      "Delete the webhook in Spruce and try again.", "err")
