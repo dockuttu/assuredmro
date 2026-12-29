@@ -204,6 +204,9 @@ def test_online_signup():
             r = visitor.post("/portal/signup", data=dict(good, t=t))
             assert r.status_code == 200 and "Pay $49 with Square" in r.text and "square.link/u/0xxyrz6W" in r.text
             assert "Subscription – Monthly" in r.text and "One-time purchase" in r.text
+            # the Google Ads lead is counted once, right after signup, and never on later visits
+            assert "AW-17936612075/wqDWCP3DkPQbEOv16-hC" in r.text
+            assert "AW-17936612075" not in visitor.get("/portal/start").text
             sent = {e["what"]: e for e in mailer.SENT_IN_TESTS}
             assert "robinarora@gmail.com" in sent["signup_lead"]["to"]
             assert sent["signup_lead"]["reply_to"] == "oneshia@test.com" and "Onyx Test LLC" in sent["signup_lead"]["subject"]

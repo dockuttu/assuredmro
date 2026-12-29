@@ -521,7 +521,7 @@ async def signup(request: Request):
         f"   Save your lab name and account number in the portal: {PUBLIC_URL}{BASE}/labs\n\n"
         "Questions? Just reply to this email.\n\nAssured MRO\ninfo@assuredmro.com",
         what="signup_welcome", reply_to=cfg["smtp_user"])
-    return set_cookie(go("/start"), person)
+    return set_cookie(go("/start?new=1"), person)
 
 
 @router.get("/start", response_class=HTMLResponse)
@@ -535,7 +535,9 @@ def start(request: Request):
         a = c.execute("SELECT * FROM accounts WHERE id=?", (u["account_id"],)).fetchone()
         signed = latest_agreement(c, u["account_id"])
     plan = a["plan"] if a["plan"] in PAY_LINKS else "ess"
-    return page(request, "start.html", u, s, a=a, signed=signed, plan=PLANS[plan], pay_link=PAY_LINKS[plan])
+    # just_signed_up: lets the page count one Google Ads lead, only on the first view right after signup
+    return page(request, "start.html", u, s, a=a, signed=signed, plan=PLANS[plan], pay_link=PAY_LINKS[plan],
+                just_signed_up=request.query_params.get("new") == "1" and not a["paid_on"])
 
 
 @router.post("/start/paid")
