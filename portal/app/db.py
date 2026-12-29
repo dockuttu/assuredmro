@@ -169,6 +169,7 @@ ADDED_COLUMNS = {
         ("state", "TEXT"),
         ("volume", "TEXT"),
         ("programs", "TEXT"),
+        ("mro_choice", "TEXT"),      # "Does your lab let you choose your own MRO?" Yes / No / Not sure
     ],
     "chat_leads": [
         ("org_type", "TEXT"),

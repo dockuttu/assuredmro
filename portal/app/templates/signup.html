@@ -23,6 +23,7 @@
       <div class="field"><label for="state">State(s) where you test</label><input type="text" id="state" name="state" value="{{ v.state or '' }}" maxlength="80" placeholder="e.g. Ohio, West Virginia"></div>
       <div class="field"><label for="volume">About how many tests a month?</label><input type="text" id="volume" name="volume" value="{{ v.volume or '' }}" maxlength="40" placeholder="e.g. 10"></div>
       <div class="field"><label for="programs">Testing programs</label><select id="programs" name="programs"><option value="">Pick one</option>{% for x in SIGNUP_PROGRAMS %}<option {% if v.programs == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="mro_choice">Does your lab let you choose your own MRO?</label><select id="mro_choice" name="mro_choice"><option value="">Pick one</option>{% for x in MRO_CHOICES %}<option {% if v.mro_choice == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select><div class="muted" style="font-size:16px">Some labs require you to use their MRO. If you're not sure, ask your lab before you pay.</div></div>
     </div>
 
     <h2 style="margin-top:10px">Your login</h2>

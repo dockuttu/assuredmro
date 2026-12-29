@@ -52,6 +52,7 @@ PAY_LINKS = {
 }
 SIGNUP_KINDS = {"employer": "Employer", "tpa": "TPA / C/TPA", "lab": "Lab or collection site"}
 SIGNUP_PROGRAMS = ["DOT", "Non-DOT", "Both DOT and non-DOT"]
+MRO_CHOICES = ["Yes", "No", "Not sure"]
 SIGNUPS_PER_IP_PER_HOUR = 5
 
 # ---- service agreement (signed in the portal) ----
@@ -418,7 +419,7 @@ def signup_page(request, v=None, error=None, status_code=200):
     v.setdefault("plan", "ess")
     v.setdefault("kind", "employer")
     return page(request, "signup.html", v=v, error=error, status_code=status_code, t=_form_timer.dumps("signup"),
-                SIGNUP_KINDS=SIGNUP_KINDS, SIGNUP_PROGRAMS=SIGNUP_PROGRAMS, SIGNABLE_PLANS=SIGNABLE_PLANS)
+                SIGNUP_KINDS=SIGNUP_KINDS, SIGNUP_PROGRAMS=SIGNUP_PROGRAMS, MRO_CHOICES=MRO_CHOICES, SIGNABLE_PLANS=SIGNABLE_PLANS)
 
 
 def form_age(t: str) -> float | None:
@@ -435,6 +436,7 @@ def lead_summary(a, person) -> str:
     return (f"Company: {a['name']}\nType: {SIGNUP_KINDS.get(a['kind'], a['kind'])}\n"
             f"Contact: {person['name']}\nEmail: {person['email']}\nPhone: {a['contact_phone'] or '-'}\n"
             f"State(s): {a['state'] or '-'}\nTests per month: {a['volume'] or '-'}\nPrograms: {a['programs'] or '-'}\n"
+            f"Lab lets them choose their own MRO: {a['mro_choice'] or 'not answered'}\n"
             f"Plan picked: {p['name']} (${p['base']}/month)\n")
 
 
@@ -450,7 +452,7 @@ def signup_form(request: Request, plan: str = ""):
 async def signup(request: Request):
     form = await request.form()
     v = {k: (form.get(k) or "").strip() for k in ("company", "kind", "name", "email", "phone", "state",
-                                                   "volume", "programs", "plan")}
+                                                   "volume", "programs", "mro_choice", "plan")}
     pw, confirm = form.get("password") or "", form.get("confirm") or ""
     where = ip(request)
     # bots fill in the hidden "website" box or submit within a couple of seconds
@@ -486,11 +488,12 @@ async def signup(request: Request):
             return signup_page(request, v, "That email already has an account. Please sign in, or use “Forgot "
                                            "password” on the sign-in page.", 409)
         cur = c.execute("""INSERT INTO accounts(name, kind, plan, notes, created_at, source, contact_phone, state,
-                           volume, programs) VALUES(?,?,?,?,?, 'signup', ?,?,?,?)""",
+                           volume, programs, mro_choice) VALUES(?,?,?,?,?, 'signup', ?,?,?,?,?)""",
                         (v["company"][:160], "employer" if v["kind"] == "employer" else "tpa", v["plan"],
                          "Signed up online" + ("" if v["kind"] != "lab" else " (lab or collection site)"),
                          utcnow(), v["phone"][:40], v["state"][:80] or None, v["volume"][:40] or None,
-                         v["programs"] if v["programs"] in SIGNUP_PROGRAMS else None))
+                         v["programs"] if v["programs"] in SIGNUP_PROGRAMS else None,
+                         v["mro_choice"] if v["mro_choice"] in MRO_CHOICES else None))
         aid = cur.lastrowid
         c.execute("""INSERT INTO users(account_id, role, name, email, pw_hash, created_at)
                      VALUES(?, 'client', ?, ?, ?, ?)""", (aid, v["name"][:120], v["email"], auth.hash_pw(pw), utcnow()))
