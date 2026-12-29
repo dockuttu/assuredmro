@@ -2033,13 +2033,36 @@ def _find_key(obj, want: str):
     return None
 
 
-def _spruce_create_endpoint(token: str, url: str) -> dict:
+def _spruce_auth_headers(token: str, access_id: str = "") -> list:
+    """Authorization values to try, in order. Spruce documents both a plain bearer token and a
+    base64 "access_id:secret" pair, so try the plain secret first, then the pair."""
+    token = token.strip().strip("\"'")
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+    access_id = access_id.strip().strip("\"'")
+    out = [f"Bearer {token}"]
+    if access_id:
+        import base64 as _b64
+        pair = _b64.b64encode(f"{access_id}:{token}".encode()).decode()
+        out += [f"Bearer {pair}", f"Basic {pair}"]
+    return out
+
+
+def _spruce_create_endpoint(token: str, url: str, access_id: str = "") -> dict:
     body = _json.dumps({"name": "Assured MRO fax alerts", "url": url}).encode()
-    req = _urlreq.Request(SPRUCE_API, data=body, method="POST", headers={
-        "Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json",
-        "User-Agent": "assuredmro-portal/1.0"})
-    with _urlreq.urlopen(req, timeout=20) as r:
-        return _json.loads(r.read().decode())
+    last = None
+    for auth in _spruce_auth_headers(token, access_id):
+        req = _urlreq.Request(SPRUCE_API, data=body, method="POST", headers={
+            "Authorization": auth, "Content-Type": "application/json", "Accept": "application/json",
+            "User-Agent": "assuredmro-portal/1.0"})
+        try:
+            with _urlreq.urlopen(req, timeout=20) as r:
+                return _json.loads(r.read().decode())
+        except _urlerr.HTTPError as e:
+            if e.code not in (401, 403):
+                raise
+            last = e
+    raise last
 
 
 def _looks_like_fax(item: dict) -> bool:
@@ -2105,7 +2128,7 @@ def _spruce_secret(resp):
 
 @router.post("/admin/settings/spruce")
 async def admin_settings_spruce(request: Request, csrf: str = Form(""), spruce_token: str = Form(""),
-                                fax_alert_emails: str = Form(""), off: str = Form("")):
+                                spruce_access_id: str = Form(""), fax_alert_emails: str = Form(""), off: str = Form("")):
     u, s, r = need(request, "admin")
     if r:
         return r
@@ -2122,7 +2145,8 @@ async def admin_settings_spruce(request: Request, csrf: str = Form(""), spruce_t
     if not spruce_token.strip():
         return go("/admin/settings", "Saved.")
     try:
-        resp = await run_in_threadpool(_spruce_create_endpoint, spruce_token.strip(), f"{PUBLIC_URL}{BASE}/hooks/spruce")
+        resp = await run_in_threadpool(_spruce_create_endpoint, spruce_token.strip(), f"{PUBLIC_URL}{BASE}/hooks/spruce",
+                                       spruce_access_id.strip())
     except _urlerr.HTTPError as e:
         detail = ""
         try:
@@ -2131,7 +2155,9 @@ async def admin_settings_spruce(request: Request, csrf: str = Form(""), spruce_t
             pass
         with db.tx() as c:
             audit(c, u["id"], "spruce_setup_failed", ip(request), status=e.code, detail=detail)
-        return go("/admin/settings", f"Spruce said no ({e.code}). Spruce's reply: {detail or 'none'}", "err")
+        hint = (" You pasted the Access ID. In Spruce click \"Reveal live secret\" and copy that instead."
+                if spruce_token.strip().startswith("aid_") else "")
+        return go("/admin/settings", f"Spruce said no ({e.code}). Spruce's reply: {detail or 'none'}.{hint}", "err")
     except Exception as e:
         return go("/admin/settings", f"Couldn't reach Spruce: {str(e)[:150]}", "err")
     secret = _spruce_secret(resp)

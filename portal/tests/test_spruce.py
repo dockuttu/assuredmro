@@ -18,13 +18,19 @@ def signed(secret, body):
             "Content-Type": "application/json"}
 
 
+def test_spruce_auth_order():
+    assert m._spruce_auth_headers(" sek ") == ["Bearer sek"]
+    pair = base64.b64encode(b"aid_x:sek").decode()
+    assert m._spruce_auth_headers("Bearer sek", "aid_x") == ["Bearer sek", f"Bearer {pair}", f"Basic {pair}"]
+
+
 def test_spruce():
     with TestClient(m.app) as staff, TestClient(m.app) as spruce:
         staff.post("/portal/setup-admin", data=dict(code="test-code", name="Staff One", email="staff@example.test",
                                                     password="longpassword1", confirm="longpassword1"))
         assert spruce.post("/portal/hooks/spruce", content=b"{}").status_code == 404   # not set up yet
         seen = {}
-        def fake(token, url):
+        def fake(token, url, access_id=""):
             seen.update(token=token, url=url)
             return {"endpoint": {"id": "we_1", "signingSecrets": [{"id": "ss_1", "value": "s3cr3t"}]}}
         real = m._spruce_create_endpoint
@@ -56,5 +62,6 @@ def test_spruce():
 
 
 if __name__ == "__main__":
+    test_spruce_auth_order()
     test_spruce()
     print("spruce tests passed")
